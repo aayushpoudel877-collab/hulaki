@@ -1,0 +1,56 @@
+# Downloads real elevation, satellite, land cover and OpenStreetMap data and turns it into game files.
+name: Bake map data
+on:
+  workflow_dispatch:
+    inputs:
+      regions:
+        description: JSON list of regions
+        default: '["phewa","bhaktapur","kagbeni","langtang","khumbu","nepal"]'
+permissions:
+  contents: write
+jobs:
+  bake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        region: ${{ fromJSON(inputs.regions) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: tools/requirements.txt
+      - run: pip install -q -r tools/requirements.txt
+      - run: python tools/bake.py ${{ matrix.region }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: data-${{ matrix.region }}
+          path: public/data/${{ matrix.region }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: look-${{ matrix.region }}
+          path: raw
+          retention-days: 3
+  commit:
+    needs: bake
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: data-*
+          path: baked
+      - run: |
+          for d in baked/data-*; do r=${d#baked/data-}; rm -rf public/data/$r; mkdir -p public/data/$r; cp -r $d/. public/data/$r/; done
+          git config user.name "Aayush Poudel"
+          git config user.email "310396435+aayushpoudel877-collab@users.noreply.github.com"
+          git add public/data
+          git diff --cached --quiet || git commit -m "Update baked map data"
+          git pull --rebase
+          git push
