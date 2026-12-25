@@ -459,6 +459,8 @@ class Person:
         s.name, s.c = name, c
         v = body(c)
         v = v * .1
+        top = v[[a for k in BG['body'] for a, _ in BF[k]], 1]
+        v *= c['tall'] / (top.max() - top.min())
         s.used = np.array(sorted({a for k in BG['body'] for a, _ in BF[k]}))
         v[:, 1] -= v[s.used, 1].min()
         s.v = v
@@ -581,8 +583,6 @@ class Person:
             lab, of = piece
             fs = [q for q in p.f if (lab[int(of[q[0][0]])] in keep or lab[int(of[q[0][0]])] not in cols)]
             s.cloth[path] = (p, v, fs)
-            if c.get('barelegs') and 'shoes' not in path:
-                pass
             s.hide |= p.dele
             if fs and not c.get('undercover', {}).get(path):
                 nmap = None
@@ -646,7 +646,7 @@ class Person:
             sh = s.j['arm.L']
             d = np.where(ax > sh[0] + .02, np.hypot(ax - sh[0], a[:, 1] - sh[1]), sh[1] - a[:, 1])
             return .014 + .016 * np.abs(np.sin(d * math.pi / step)) ** .55
-        s.shell(v, fs, p.W, (v[:, 1] > y0) & (hand < .5) | (arm > .5) & (hand < .5), off, s.tx('down', tex), 'down', sub=2, scale=4)
+        s.shell(v, fs, p.W, (v[:, 1] > y0) & (hand < .5) | (arm > .5) & (hand < .5), off, s.tx('down', tex), 'down', sub=1, scale=4)
 
     # -- heads
     def scalp(s, low=0., back=.0):
@@ -777,8 +777,7 @@ class Person:
         fs = [BF[k] for k in BG['body']]
         if getattr(s, 'skirted', False):  # nobody sees the legs under a long skirt
             hip = s.j['hips'][1]
-            low = c.get('hem', .07) + .05
-            s.hide |= (s.v[:, 1] < hip) & (s.v[:, 1] > low + .06) & (s.limb['arm'] < .3)
+            s.hide |= (s.v[:, 1] < hip) & (s.v[:, 1] > c.get('hem', .07) + .1) & (s.limb['arm'] < .3)
         vis = [q for q in fs if not all(s.hide[a] for a, _ in q)]
         neck = s.j['head'][1] - .03
         isH = lambda q: np.mean([s.v[a, 1] for a, _ in q]) > neck and s.limb['arm'][q[0][0]] < .1
@@ -842,10 +841,9 @@ class Person:
             out = np.concatenate([out, q[..., 3:]], 2)
             s.add(kind, 'hair' if kind == 'hair' else 'brow', save(f'{s.name}-{kind}', Image.fromarray((out * 255).astype(np.uint8), 'RGBA'), 84), v, fs2, p.vt, p.W,
                   morph=p.deltas(ED) * .1 if kind != 'hair' else None, two=True)
-        p = proxy('teeth/teeth_base/teeth_base.mhclo')
         if 'teeth' not in TEX:
-            save('teeth', image(material(p.mat)['diffuseTexture']).convert('RGB').resize((256, 256), Image.LANCZOS))
-        s.add('teeth', 'teeth', 'teeth', p.fit(s.v), p.f, p.vt, p.W, morph=p.deltas(ED) * .1)
+            save('teeth', Image.new('RGB', (8, 8), '#d9d2c2'))
+        s.add('teeth', 'teeth', 'teeth', s.v, [BF[k] for g in ('helper-upper-teeth', 'helper-lower-teeth') for k in BG[g]], BT, W, morph=ED * .1)
 
     def export(s):
         head = {'name': s.name, 'expr': list(EXPR), 'height': float(s.v[s.used, 1].max()),
@@ -940,35 +938,35 @@ def smooth_normals(v, t, k):
 AS, MIX, HILL = {'asian': 1.}, {'asian': .45, 'caucasian': .4, 'african': .15}, {'asian': .78, 'caucasian': .22}
 OLD_F = dict(sex='female', skin='old_asian_female', brows='eyebrow002', tint=(.80, .66, .55), haircol='#a9a39a')
 CAST = {
-    'nisha': dict(sex='female', age=22, race=HILL, weight=.44, muscle=.52, height=.4, prop=.75, skin='young_asian_female', tint=(.84, .70, .59), hair='braid01', brows='eyebrow010', ruddy=.22,
+    'nisha': dict(tall=1.56, sex='female', age=22, race=HILL, weight=.44, muscle=.52, height=.4, prop=.75, skin='young_asian_female', tint=(.84, .70, .59), hair='braid01', brows='eyebrow010', ruddy=.22,
                   face={'head/head-oval': .35, 'cheek/*cheek-bones-incr': .35, 'nose/nose-width2-incr': .2, 'mouth/mouth-lowerlip-volume-incr': .25, 'chin/chin-width-decr': .2},
                   clothes=[('male_casualsuit05', {0: '#7d2b2a', 1: '#3f5a73', 2: '#d9cfbb'}), ('shoes01', {})], extra=[('strap', ('plain', '#75643f'))]),
-    'hajurba': dict(sex='male', age=72, race=HILL, weight=.34, muscle=.55, height=.38, skin='old_asian_male', tint=(.72, .57, .46), gamma=1.05, hair='short04', haircol='#b9b4aa', brows='eyebrow008',
+    'hajurba': dict(tall=1.6, sex='male', age=72, race=HILL, weight=.34, muscle=.55, height=.38, skin='old_asian_male', tint=(.72, .57, .46), gamma=1.05, hair='short04', haircol='#b9b4aa', brows='eyebrow008',
                     face={'cheek/*cheek-bones-incr': .7, 'head/head-fat-decr': .4, 'nose/nose-scale-horiz-incr': .3},
                     clothes=[('male_casualsuit05', {0: '#6f6242', 1: '#b9ab8b', 2: '#cfc5ae'}), ('shoes04', {})], extra=[('strap', ('plain', '#5c4b2c')), ('topi', ('dhaka', '#26201d', '#a8322b', '#c99a3a'))]),
-    'bikash': dict(sex='male', age=32, race=HILL, weight=.5, muscle=.62, height=.5, skin='young_asian_male', tint=(.80, .65, .54), hair='short02', brows='eyebrow006',
+    'bikash': dict(tall=1.68, sex='male', age=32, race=HILL, weight=.5, muscle=.62, height=.5, skin='young_asian_male', tint=(.80, .65, .54), hair='short02', brows='eyebrow006',
                    face={'head/head-square': .3, 'chin/chin-width-incr': .3},
                    clothes=[('male_casualsuit05', {0: '#2c5d73', 1: '#4c4a44', 2: '#d8a441'}), ('shoes05', {})], extra=[('helmet',)]),
-    'thuli': dict(OLD_F, age=74, race=MIX, weight=.46, height=.32, hair='bob02', ruddy=.12, face={'nose/nose-hump-incr': .5, 'mouth/mouth-angles-down': .3, 'chin/chin-prominent-incr': .5}, hem=.13,
-                  clothes=[('female_elegantsuit01', {0: '#7a2230', 1: 'off'})], extra=[('skirt', ('print', '#274b46', '#c9b27a', '#7a1f28'), .13), ('patuka', ('plain', '#d9c9a0')), ('scarf', ('print', '#b5a27a', '#7a2b2a', '#3b4b3e')), ('shawl', 'female_elegantsuit01', ('stripe', '#6d4a57', '#8d6b78', '#3a262d'))]),
-    'sani': dict(OLD_F, age=67, race=MIX, weight=.58, height=.34, hair='braid01', ruddy=.12, face={'nose/nose-hump-incr': .35, 'cheek/*cheek-volume-incr': .5, 'head/head-round': .4, 'mouth/mouth-laugh-lines-in': .4}, hem=.11,
-                 clothes=[('female_elegantsuit01', {0: '#2f5d50', 1: 'off'})], extra=[('skirt', ('print', '#7d2431', '#dcc58d', '#22342f'), .11), ('patuka', ('plain', '#e3d3ad')), ('shawl', 'female_elegantsuit01', ('dhaka', '#ded3bd', '#9b2f2f', '#33473f'))]),
-    'rabin': dict(sex='male', age=10, race=HILL, weight=.45, height=.5, skin='young_asian_male', tint=(.84, .69, .57), hair='short03', haircol='#1b1410', ruddy=.2,
+    'thuli': dict(OLD_F, tall=1.47, age=74, race=MIX, weight=.46, height=.32, hair='bob02', ruddy=.12, face={'nose/nose-hump-incr': .5, 'mouth/mouth-angles-down': .3, 'chin/chin-prominent-incr': .5}, hem=.13,
+                  clothes=[('shoes03', {}), ('female_elegantsuit01', {0: '#7a2230', 1: 'off'})], extra=[('skirt', ('print', '#274b46', '#c9b27a', '#7a1f28'), .13), ('patuka', ('plain', '#d9c9a0')), ('scarf', ('print', '#b5a27a', '#7a2b2a', '#3b4b3e')), ('shawl', 'female_elegantsuit01', ('stripe', '#6d4a57', '#8d6b78', '#3a262d'))]),
+    'sani': dict(OLD_F, tall=1.5, age=67, race=MIX, weight=.58, height=.34, hair='braid01', ruddy=.12, face={'nose/nose-hump-incr': .35, 'cheek/*cheek-volume-incr': .5, 'head/head-round': .4, 'mouth/mouth-laugh-lines-in': .4}, hem=.11,
+                 clothes=[('shoes03', {}), ('female_elegantsuit01', {0: '#2f5d50', 1: 'off'})], extra=[('skirt', ('print', '#7d2431', '#dcc58d', '#22342f'), .11), ('patuka', ('plain', '#e3d3ad')), ('shawl', 'female_elegantsuit01', ('dhaka', '#ded3bd', '#9b2f2f', '#33473f'))]),
+    'rabin': dict(tall=1.3, sex='male', age=10, race=HILL, weight=.45, height=.5, skin='young_asian_male', tint=(.84, .69, .57), hair='short03', haircol='#1b1410', ruddy=.2,
                   clothes=[('male_casualsuit03', {0: '#3d6480', 1: '#4a3f38'}), ('shoes06', {})]),
-    'laxmi': dict(sex='female', age=46, race=MIX, weight=.55, height=.42, skin='middleage_asian_female', tint=(.78, .63, .52), hair='bob01', haircol='#1c1512', brows='eyebrow003', tika='#a3121c', hem=.09,
-                  face={'cheek/*cheek-volume-incr': .25, 'nose/nose-scale-vert-incr': .2}, clothes=[('female_elegantsuit01', {0: '#5a2140', 1: 'off'})],
+    'laxmi': dict(tall=1.53, sex='female', age=46, race=MIX, weight=.55, height=.42, skin='middleage_asian_female', tint=(.78, .63, .52), hair='bob01', haircol='#1c1512', brows='eyebrow003', tika='#a3121c', hem=.09,
+                  face={'cheek/*cheek-volume-incr': .25, 'nose/nose-scale-vert-incr': .2}, clothes=[('shoes03', {}), ('female_elegantsuit01', {0: '#5a2140', 1: 'off'})],
                   extra=[('skirt', ('print', '#1f1b22', '#8c2330', '#8c2330'), .09), ('patuka', ('plain', '#cdbb97')), ('apron', ('plain', '#7d6a55'), .3, .8)]),
-    'pema': dict(OLD_F, age=79, race=AS, weight=.4, height=.3, hair='braid01', haircol='#c9c5bd', ruddy=.34, face={'cheek/*cheek-bones-incr': .6}, hem=.1,
-                 clothes=[('female_elegantsuit01', {0: '#c3a0a6', 1: 'off'})], extra=[('skirt', ('plain', '#2a2430'), .1, .035), ('gown', 'female_elegantsuit01', ('plain', '#2a2430')), ('apron', ('pangden', '#000000'), .2), ('beads',), ('beanie', ('knit', '#6d2b35', '#c9a86a'))]),
-    'tenzing': dict(sex='male', age=39, race=AS, weight=.52, muscle=.68, height=.44, skin='middleage_asian_male', tint=(.74, .57, .46), hair='short04', ruddy=.34, brows='eyebrow006',
+    'pema': dict(OLD_F, tall=1.46, age=79, race=AS, weight=.4, height=.3, hair='braid01', haircol='#c9c5bd', ruddy=.34, face={'cheek/*cheek-bones-incr': .6}, hem=.1,
+                 clothes=[('shoes03', {}), ('female_elegantsuit01', {0: '#c3a0a6', 1: 'off'})], extra=[('skirt', ('plain', '#2a2430'), .1, .035), ('gown', 'female_elegantsuit01', ('plain', '#2a2430')), ('apron', ('pangden', '#000000'), .2), ('beads',), ('beanie', ('knit', '#6d2b35', '#c9a86a'))]),
+    'tenzing': dict(tall=1.66, sex='male', age=39, race=AS, weight=.52, muscle=.68, height=.44, skin='middleage_asian_male', tint=(.74, .57, .46), hair='short04', ruddy=.34, brows='eyebrow006',
                     face={'head/head-square': .4, 'cheek/*cheek-bones-incr': .5}, clothes=[('male_casualsuit05', {0: '#4b4a3d', 1: '#5d4a3a', 2: '#8d3a2c'}), ('shoes02', {})], extra=[('beanie', ('knit', '#37414c', '#a8562f'))]),
-    'dolma': dict(sex='female', age=54, race=AS, weight=.6, height=.38, skin='middleage_asian_female', tint=(.76, .58, .47), hair='braid01', haircol='#241b17', ruddy=.38, hem=.12, face={'head/head-round': .5, 'cheek/*cheek-volume-incr': .5},
-                  clothes=[('female_elegantsuit01', {0: '#22262d', 1: 'off'})], extra=[('skirt', ('plain', '#2d2a33'), .12, .035), ('apron', ('pangden', '#000000'), .22), ('down', 'female_elegantsuit01', ('plain', '#8a3324'), {0}), ('beanie', ('knit', '#2f4c63', '#d3c4a2'))]),
-    'pujari': dict(sex='male', age=56, race=MIX, weight=.62, height=.45, skin='middleage_asian_male', tint=(.72, .55, .43), hair='short04', haircol='#3b332d', tika='#b3201c', hem=.2,
-                   clothes=[('male_casualsuit03', {0: '#e4dcc8', 1: 'off'})], extra=[('skirt', ('plain', '#e9e1cd'), .2, .03), ('shawl', 'male_casualsuit03', ('stripe', '#c8742a', '#d58a3c', '#7d2b1a'), .3)]),
-    'maila': dict(sex='male', age=61, race=MIX, weight=.42, height=.42, skin='old_asian_male', tint=(.70, .54, .43), hair='short04', haircol='#8d877e', clothes=[('male_casualsuit05', {0: '#4d4f55', 1: '#a69a80', 2: '#d6cdb8'}), ('shoes04', {})],
+    'dolma': dict(tall=1.52, sex='female', age=54, race=AS, weight=.6, height=.38, skin='middleage_asian_female', tint=(.76, .58, .47), hair='braid01', haircol='#241b17', ruddy=.38, hem=.12, face={'head/head-round': .5, 'cheek/*cheek-volume-incr': .5},
+                  clothes=[('shoes02', {}), ('female_elegantsuit01', {0: '#22262d', 1: 'off'})], extra=[('skirt', ('plain', '#2d2a33'), .12, .035), ('apron', ('pangden', '#000000'), .22), ('down', 'female_elegantsuit01', ('plain', '#8a3324'), {0}), ('beanie', ('knit', '#2f4c63', '#d3c4a2'))]),
+    'pujari': dict(tall=1.63, sex='male', age=56, race=MIX, weight=.62, height=.45, skin='middleage_asian_male', tint=(.72, .55, .43), hair='short04', haircol='#3b332d', tika='#b3201c', hem=.2,
+                   clothes=[('shoes03', {}), ('male_casualsuit03', {0: '#e4dcc8', 1: 'off'})], extra=[('skirt', ('plain', '#e9e1cd'), .2, .03), ('shawl', 'male_casualsuit03', ('stripe', '#c8742a', '#d58a3c', '#7d2b1a'), .3)]),
+    'maila': dict(tall=1.61, sex='male', age=61, race=MIX, weight=.42, height=.42, skin='old_asian_male', tint=(.70, .54, .43), hair='short04', haircol='#8d877e', clothes=[('male_casualsuit05', {0: '#4d4f55', 1: '#a69a80', 2: '#d6cdb8'}), ('shoes04', {})],
                   extra=[('topi', ('dhaka', '#5b2c2c', '#d2b04c', '#2c4a3f'))]),
-    'maya': dict(sex='female', age=34, race=MIX, weight=.52, height=.42, skin='young_asian_female', tint=(.74, .58, .47), hair='ponytail01', tika='#b3121c', hem=.06, clothes=[('female_elegantsuit01', {0: '#a11f2c', 1: 'off'})],
+    'maya': dict(tall=1.54, sex='female', age=34, race=MIX, weight=.52, height=.42, skin='young_asian_female', tint=(.74, .58, .47), hair='ponytail01', tika='#b3121c', hem=.06, clothes=[('shoes03', {}), ('female_elegantsuit01', {0: '#a11f2c', 1: 'off'})],
                  extra=[('skirt', ('print', '#a3202d', '#e0b64c', '#d9a53a'), .06, .06), ('patuka', ('plain', '#8a1b27'), .06), ('dupatta', ('print', '#a3202d', '#e0b64c', '#d9a53a'), .16)]),
 }
 
@@ -983,7 +981,7 @@ CLIPS = {  # name: takes to choose from, loop length in seconds, travels?
     'walk': (['69_01', '91_29', '91_31', '82_11', '35_01', '07_01'], (1.9, 2.5), True),
     'slow': (['91_27', '105_27', '91_10'], (2.2, 3.4), True),
     'up': (['111_27', '83_27', '83_30', '113_19'], (1.8, 3.4), True),
-    'jog': (['35_17', '35_18', '35_22', '09_01', '16_45'], (1.2, 1.7), True),
+    'jog': (['35_17', '35_18', '35_22', '09_01', '16_45', '16_35'], (.6, .85), True),
     'idle': (['40_10', '40_11', '113_21', '111_28'], (6, 12), False),
     'talk': (['18_08', '19_08'], (5, 9), False),
     'talk2': (['19_09', '18_09'], (4, 8), False),
@@ -1121,7 +1119,7 @@ def clip(name, takes, span, travels, rest):
         vel = np.gradient(feat, axis=0) * 5
         feat = np.concatenate([feat, vel], 1)
         lo, hi = int(span[0] * fps), int(span[1] * fps)
-        B_ = max(4, int(.25 * fps)) if travels else int(.5 * fps)
+        B_ = max(3, int((.1 if name == 'jog' else .25) * fps)) if travels else int(.5 * fps)
         for L in range(lo, min(hi, n - 2 * B_ - 2) + 1, 1 if travels else 3):
             s = np.arange(B_, n - L - 1)
             if travels:  # steady stretch only
