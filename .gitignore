@@ -3,3 +3,4 @@ dist/
 .vercel/
 raw/
 *.log
+look/
