@@ -2,6 +2,7 @@
 
     python tools/bake.py phewa        -> public/data/phewa/*
     python tools/bake.py nepal        -> public/data/nepal/*
+    python tools/bake.py textures     -> public/data/textures/*  (also: stars)
 
 Sources: Copernicus DEM GLO-30/90, Sentinel-2 L2A, ESA WorldCover 2021, OpenStreetMap,
 NASA Blue Marble. Runs in GitHub Actions (.github/workflows/bake.yml).
@@ -509,5 +510,12 @@ def nepal():
 
 if __name__ == '__main__':
     t0 = time.time()
-    nepal() if sys.argv[1] == 'nepal' else region(sys.argv[1])
+    job = sys.argv[1]
+    if job in ('textures', 'stars'):
+        import extras
+        getattr(extras, job)(OUT / job)
+    elif job == 'nepal':
+        nepal()
+    else:
+        region(job)
     log(f'done in {time.time() - t0:.0f} s')

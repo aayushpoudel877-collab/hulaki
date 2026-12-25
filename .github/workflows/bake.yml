@@ -5,7 +5,7 @@ on:
     inputs:
       regions:
         description: JSON list of regions
-        default: '["phewa","bhaktapur","kagbeni","langtang","khumbu","nepal"]'
+        default: '["phewa","bhaktapur","kagbeni","langtang","khumbu","nepal","textures","stars"]'
 permissions:
   contents: write
 jobs:
@@ -36,6 +36,7 @@ jobs:
           name: look-${{ matrix.region }}
           path: raw
           retention-days: 3
+          if-no-files-found: ignore
   commit:
     needs: bake
     if: ${{ !cancelled() }}
