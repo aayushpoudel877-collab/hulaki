@@ -45,7 +45,7 @@ REGIONS = {
     'bhaktapur': dict(lat=27.6717, lon=85.4288, near=2048),
     'kagbeni': dict(lat=28.8300, lon=83.7790, near=6144),
     'langtang': dict(lat=28.2140, lon=85.4950, near=6144),
-    'khumbu': dict(lat=27.9890, lon=86.8290, near=4096),
+    'khumbu': dict(lat=27.9890, lon=86.8290, near=4096, snowy=1),
 }
 MID, MID_N = 46080, 1536   # 30 m per sample, the native resolution of the elevation model
 FAR, FAR_N = 163840, 1024  # 160 m per sample
@@ -171,34 +171,50 @@ def cast_shadow(h, res, s):
     return out
 
 
-def composite(g, h, want=9):
-    """Cloud-free surface colour with the photographed sunlight divided out."""
+def pick_days(g, days, want, snowy):
+    """Greedy choice: each new day should add clear, snow-free pixels where we still have few."""
+    small = Grid(g.lat, g.lon, g.size, 160)
+
+    def look(day):
+        ok, snow = np.zeros((160, 160), bool), np.zeros((160, 160), bool)
+        for it in days[day]:
+            scl = warp(it['assets']['scl']['href'], small, Resampling.nearest, ovr=2)
+            ok |= np.isin(scl, [2, 4, 5, 6, 7, 11])
+            snow |= scl == 11
+        return ok, snow
+
+    keys = list(days)
+    with cf.ThreadPoolExecutor(16) as ex:
+        seen = dict(zip(keys, ex.map(look, keys)))
+    count, chosen = np.zeros((160, 160)), []
+    for _ in range(want):
+        best = max((k for k in keys if k not in chosen), default=None,
+                   key=lambda k: (seen[k][0] / (1 + count) ** 1.5).mean() * (1 - snowy * seen[k][1].mean()))
+        if best is None:
+            break
+        chosen.append(best)
+        count += seen[best][0]
+    log('days', [(d[0], round(float(seen[d][0].mean()), 2), round(float(seen[d][1].mean()), 2)) for d in chosen],
+        'min cover', count.min())
+    return chosen
+
+
+def season(g, h, seasons, want, snowy, pct):
+    """Median-like colour of sunlit, cloud-free pixels, plus how many samples each pixel had."""
     items = []
     with cf.ThreadPoolExecutor(8) as ex:
-        for f in ex.map(lambda y: stac(g.bbox(), f'{y}-10-01', f'{y}-11-25', 25), YEARS):
+        for f in ex.map(lambda y: stac(g.bbox(), f'{y}-{seasons[0]}', f'{y}-{seasons[1]}', 35), YEARS):
             items += f
     days = {}
     for it in items:
         days.setdefault((it['properties']['datetime'][:10], it['properties'].get('s2:datatake_id', '')[:4]), []).append(it)
-    log(f'{len(items)} scenes on {len(days)} days')
+    log(f'{seasons}: {len(items)} scenes on {len(days)} days')
+    best = pick_days(g, days, want, snowy)
     ovr = {True: None, False: 0}[g.res < 15] if g.res < 30 else 2
-    small = Grid(g.lat, g.lon, g.size, 160)
-
-    def clear(day):
-        ok = np.zeros((160, 160), bool)
-        for it in days[day]:
-            scl = warp(it['assets']['scl']['href'], small, Resampling.nearest, ovr=2)
-            ok |= np.isin(scl, [2, 4, 5, 6, 7, 11])
-        return ok.mean()
-
-    with cf.ThreadPoolExecutor(16) as ex:
-        ranked = sorted(zip(ex.map(clear, days), days), reverse=True)
-    best = [d for _, d in ranked[:want]]
-    log('best days', [(d[0], round(float(c), 2)) for c, d in ranked[:want]])
-
     ny, nx = np.gradient(ndi.gaussian_filter(h, max(1.0, 45 / g.res)), g.res)
     norm = np.sqrt(nx * nx + ny * ny + 1)
-    stack = np.full((len(best), 3, g.n, g.n), np.nan, np.float32)
+    lit = np.full((len(best), 3, g.n, g.n), np.nan, np.float32)
+    dim = np.full((len(best), 3, g.n, g.n), np.nan, np.float32)
 
     def day_colour(k):
         refl, scl = np.zeros((3, g.n, g.n), np.float32), np.zeros((g.n, g.n), np.uint8)
@@ -213,33 +229,52 @@ def composite(g, h, want=9):
                 refl[b][put] = (dn.astype(np.float32) * 1e-4 + off)[put]
             scl[put] = s[put]
         sv = sun_vec(days[best[k]][0])
-        cos_i = np.clip((-nx * sv[0] + ny * sv[1] + sv[2]) / norm, 0, 1)  # ny is per row, rows run south
-        shade = cast_shadow(h, g.res, sv) if g.res > 15 else np.zeros(h.shape, bool)
+        cos_i = np.clip((-nx * sv[0] + ny * sv[1] + sv[2]) / norm, 0, 1)  # rows run south
+        shade = cast_shadow(h, g.res, sv) if g.res > 15 else cos_i < 0
         c = 0.42
         gain = np.clip((sv[2] + c) / (np.where(shade, 0, cos_i) + c), 0.6, 2.6)
         bad = ndi.binary_dilation(np.isin(scl, [0, 1, 3, 8, 9, 10]), iterations=2)
         out = np.clip(refl, 0.002, 1.2) * gain
-        # light in shadow comes from the blue sky, so pull it back to neutral
-        out[2] *= np.where(gain > 1.6, 0.86, 1.0)
         out[:, bad] = np.nan
-        stack[k] = out
+        dark = shade | (cos_i < 0.22)
+        lit[k] = np.where(dark, np.nan, out)
+        # light in shadow comes from the blue sky, so pull it back towards the red
+        dim[k] = out * np.array([1.1, 1.0, 0.8], np.float32)[:, None, None]
 
     with cf.ThreadPoolExecutor(3) as ex:
         list(ex.map(day_colour, range(len(best))))
 
-    lum = stack.sum(1)
-    order = np.argsort(lum, axis=0)  # NaN sorts last
-    cnt = np.isfinite(lum).sum(0)
-    out = np.zeros((3, g.n, g.n), np.float32)
-    for off, w in ((-1, 0.25), (0, 0.5), (1, 0.25)):
-        k = np.clip(np.floor((cnt - 1) * 0.42).astype(int) + off, 0, np.maximum(cnt - 1, 0))
-        pick = np.take_along_axis(order, k[None], 0)
-        out += w * np.nan_to_num(np.take_along_axis(stack, pick[:, None].repeat(3, 1), 0)[0])
-    hole = cnt == 0
+    def blend(stack):
+        lum = stack.sum(1)
+        order, cnt = np.argsort(lum, axis=0), np.isfinite(lum).sum(0)  # NaN sorts last
+        out = np.zeros((3, g.n, g.n), np.float32)
+        for off, w in ((-1, 0.25), (0, 0.5), (1, 0.25)):
+            k = np.clip(np.floor((cnt - 1) * pct).astype(int) + off, 0, np.maximum(cnt - 1, 0))
+            pick = np.take_along_axis(order, k[None], 0)
+            out += w * np.nan_to_num(np.take_along_axis(stack, pick[:, None].repeat(3, 1), 0)[0])
+        return out, cnt
+
+    return blend(lit), blend(dim)
+
+
+def composite(g, h, want, snowy):
+    """Autumn colour where the sun reached the ground, spring where it did not, shadow colour as a last resort."""
+    pct = 0.42 - 0.17 * snowy
+    months = ('11-01', '12-25') if snowy else ('10-01', '12-05')
+    (autumn, n_a), (dim, n_d) = season(g, h, months, want, snowy, pct)
+    out, cnt = autumn, n_a
+    if g.res < 30 and (n_a < 2).mean() > 0.01:
+        (spring, n_s), _ = season(g, h, ('04-10', '06-05'), 6, max(snowy, 0.7), 0.3)
+        w = ndi.gaussian_filter((n_a < 2).astype(np.float32), 2.5) * (n_s > 0)
+        w = np.where(n_a == 0, (n_s > 0).astype(np.float32), w)
+        out, cnt = out * (1 - w) + spring * w, n_a + n_s
+    use = (cnt == 0) & (n_d > 0)
+    out = np.where(use, dim, out)
+    hole = (cnt == 0) & (n_d == 0)
     if hole.any():
         idx = ndi.distance_transform_edt(hole, return_distances=False, return_indices=True)
         out = out[:, idx[0], idx[1]]
-    log(f'composite {g.size/1000:.0f} km, holes {hole.mean():.4f}, mean {out.mean((1, 2)).round(3)}')
+    log(f'composite {g.size/1000:.0f} km, shadow {use.mean():.3f}, holes {hole.mean():.4f}, mean {out.mean((1, 2)).round(3)}')
     return out
 
 
@@ -404,7 +439,7 @@ def region(name):
         c = ((np.arange(g.n) + 0.5) * g.res - g.size / 2 + src_size / 2) / (src_size / src_h.shape[0]) - 0.5
         yy, xx = np.meshgrid(c, c, indexing='ij')
         h = ndi.map_coordinates(src_h, [yy, xx], order=1, mode='nearest')
-        ims[k] = save_colour(d / f'{k}.webp', composite(g, h, want=9 if k != 'far' else 7))
+        ims[k] = save_colour(d / f'{k}.webp', composite(g, h, 9 if k != 'far' else 12, r.get('snowy', 0)))
 
     cn, cm = Grid(r['lat'], r['lon'], r['near'], 768), Grid(r['lat'], r['lon'], MID, 1024)
     near_cover = cover(cn)
