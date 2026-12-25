@@ -127,7 +127,7 @@ W /= W.sum(1, keepdims=True)
 @lru_cache(None)
 def target(name):
     rows = [l.split() for l in MH.read(f'{ROOT}targets/{name}.target').decode().splitlines() if l and l[0] != '#']
-    a = np.array([r[:4] for r in rows], float)
+    a = np.array([r[:4] for r in rows], float).reshape(-1, 4)  # some targets are empty
     return a[:, 0].astype(int), a[:, 1:]
 
 
