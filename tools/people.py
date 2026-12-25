@@ -984,7 +984,7 @@ CLIPS = {  # name: takes to choose from, loop length in seconds, travels?
     'jog': (['35_17', '35_18', '35_22', '09_01', '16_45', '16_35'], (.6, .85), True),
     'idle': (['40_10', '40_11', '113_21', '111_28'], (6, 12), False),
     'talk': (['18_08', '19_08'], (5, 9), False),
-    'talk2': (['19_09', '18_09'], (4, 8), False),
+    'talk2': (['19_08', '19_09', '18_09'], (4, 8), False),
     'sit': (['13_05', '13_04', '14_30'], (4, 9), False),
     'carry': (['111_36', '113_26'], (1.8, 3), True),
     'look': (['77_05'], (4, 9), False),
@@ -1118,8 +1118,8 @@ def clip(name, takes, span, travels, rest):
         feat = np.concatenate([Q.reshape(n, -1), pos[:, 1:2] * 3], 1)
         vel = np.gradient(feat, axis=0) * 5
         feat = np.concatenate([feat, vel], 1)
-        lo, hi = int(span[0] * fps), int(span[1] * fps)
-        B_ = max(3, int((.1 if name == 'jog' else .25) * fps)) if travels else int(.5 * fps)
+        lo, hi = max(int(span[0] * fps), 6), int(span[1] * fps)
+        B_ = max(3, int((.1 if name == 'jog' else .25) * fps)) if travels else min(int(.5 * fps), n // 8)
         for L in range(lo, min(hi, n - 2 * B_ - 2) + 1, 1 if travels else 3):
             s = np.arange(B_, n - L - 1)
             if travels:  # steady stretch only
@@ -1131,6 +1131,8 @@ def clip(name, takes, span, travels, rest):
             i = int(e.argmin())
             if best is None or e[i] < best[0]:
                 best = (float(e[i]), take, Q, pos, int(s[i]), L, B_, fps)
+    if best is None:  # every take was shorter than hoped
+        return clip(name, takes, (span[0] * .6, span[1] * .8), travels, rest)
     e, take, Q, pos, s, L, B_, fps = best
     q, p = Q[s:s + L].copy(), pos[s:s + L].copy()
     drift = (pos[s + L] - pos[s]) * [1, 0, 1]
