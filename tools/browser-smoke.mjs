@@ -26,9 +26,16 @@ try {
     p.on('pageerror',err=>errors.push(err.message))
     p.on('console',msg=>{if(msg.type()==='error') errors.push(msg.text())})
     try {
-      await p.goto(base+'/?fly='+region+'&q=low&steady',{waitUntil:'domcontentloaded'})
+      await p.goto(base+'/?fly='+region+'&q=low&steady'+(region==='phewa'?'&mode=walk':''),{waitUntil:'domcontentloaded'})
       await p.locator('#hud').waitFor({state:'visible',timeout:180000})
       await p.waitForFunction(()=>window.e?.r?.info.render.calls>0,{},{timeout:90000})
+      if(region==='phewa'){
+        await p.waitForFunction(()=>window.walker?.person?.group?.getObjectByName('head')!==undefined,{},{timeout:90000})
+        const start=await p.evaluate(()=>window.walker.pos.toArray())
+        await p.keyboard.down('w')
+        try{await p.waitForFunction(start=>Math.hypot(window.walker.pos.x-start[0],window.walker.pos.z-start[2])>.15,start,{timeout:90000})}
+        finally{await p.keyboard.up('w')}
+      }
       const info=await p.evaluate(()=>({drawCalls:window.e.r.info.render.calls,triangles:window.e.r.info.render.triangles,frameMs:window.e.ms,water:window.w.group.getObjectByName('Mapped lakes and rivers')?.children.length??0}))
       await p.screenshot({path:out+'/'+region+'.png',timeout:90000})
       report.push({region,...info,errors})
