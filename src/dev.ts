@@ -3,6 +3,8 @@ import { Engine, QUALITY, type Quality } from './core/engine'
 import { loadTextures } from './gfx/textures'
 import type { RegionId } from './world/places'
 import { World } from './world/world'
+import { lensName, setLens } from './gfx/cinema'
+import { Weather, weatherName } from './gfx/weather'
 
 /** Free camera for looking at the land: ?fly=phewa&at=x,z,up,yaw,pitch&t=2026-10-29T06:20 (Nepal time). */
 export async function fly(q: URLSearchParams, step: (s: string, k: number) => void = () => {}, developer = true) {
@@ -21,10 +23,19 @@ export async function fly(q: URLSearchParams, step: (s: string, k: number) => vo
   const keys = new Set<string>()
   let a = (yaw * Math.PI) / 180, b = (pitch * Math.PI) / 180
   const cam = e.cam
-  const fov = Number(q.get('fov') ?? 60)
-  cam.fov = Number.isFinite(fov) ? THREE.MathUtils.clamp(fov,35,100) : 60
+  const lens=setLens(cam,lensName(q.get('lens')))
+  const fov = Number(q.get('fov'))
+  if (q.has('fov') && Number.isFinite(fov)) cam.fov=THREE.MathUtils.clamp(fov,12,100)
+  e.post.focalMm=lens.mm;e.post.aperture=lens.aperture;e.post.focus=lens.focus;e.post.grain=lens.grain;e.post.warp=lens.warp;e.post.sharpness=lens.sharp
+  const f=Number(q.get('focus')??12);e.post.focusAt=Number.isFinite(f)?THREE.MathUtils.clamp(f,.8,500):12
+  e.post.aces=q.get('grade')==='aces'
   e.resize()
   cam.position.set(x, w.ground.height(x, z) + up, z)
+  const weather=new Weather(e,w.terrain,weatherName(q.get('weather'),w.id),w.ground.height(x,z))
+  const weatherButton=document.getElementById('weather-cycle')
+  const cycleWeather=()=>{const current=weather.cycle();if(weatherButton)weatherButton.textContent='Weather · '+current}
+  if(weatherButton){weatherButton.textContent='Weather · '+weatherName(q.get('weather'),w.id);weatherButton.onclick=cycleWeather}
+  window.addEventListener('keydown',ev=>{if(ev.code==='KeyM'&&!ev.repeat)cycleWeather()})
   window.addEventListener('keydown', (k) => keys.add(k.code)); window.addEventListener('keyup', (k) => keys.delete(k.code))
   const lookDelta = (dx:number,dy:number) => {a -= dx*.003; b = THREE.MathUtils.clamp(b-dy*.003,-1.48,1.48)}
   let drag: {id:number;x:number;y:number}|null = null
@@ -51,15 +62,15 @@ export async function fly(q: URLSearchParams, step: (s: string, k: number) => vo
   window.addEventListener('blur',clear)
   document.addEventListener('visibilitychange',clear)
   let last = performance.now()
-  const dir = new THREE.Vector3()
+  const dir = new THREE.Vector3(),move = new THREE.Vector3(),right = new THREE.Vector3()
   const one = (dt: number) => {
     // yaw 0 looks north, 90 looks east
     dir.set(Math.sin(a) * Math.cos(b), Math.sin(b), -Math.cos(a) * Math.cos(b))
     const v = (keys.has('ShiftLeft') ? 220 : 30) * dt
-    const move = new THREE.Vector3()
+    move.set(0,0,0)
     if (keys.has('KeyW')) move.add(dir)
     if (keys.has('KeyS')) move.sub(dir)
-    const right = new THREE.Vector3(Math.cos(a),0,Math.sin(a))
+    right.set(Math.cos(a),0,Math.sin(a))
     if (keys.has('KeyA')) move.sub(right)
     if (keys.has('KeyD')) move.add(right)
     if (keys.has('KeyE')) move.y++
@@ -70,11 +81,13 @@ export async function fly(q: URLSearchParams, step: (s: string, k: number) => vo
     cam.position.z = THREE.MathUtils.clamp(cam.position.z,-limit,limit)
     cam.position.y = THREE.MathUtils.clamp(cam.position.y,w.ground.height(cam.position.x,cam.position.z)+1.8,10000)
     cam.lookAt(dir.add(cam.position))
+    cam.updateMatrixWorld()
+    weather.update(dt)
     w.update(dt, cam)
     e.draw(dt)
   }
   w.terrain.settleShadows()
-  if (developer) Object.assign(window, { e, w, THREE, load, look(nx: number, nz: number, nup: number, ny: number, np: number, t?: string) {
+  if (developer) Object.assign(window, { e, w, THREE, load, weather, look(nx: number, nz: number, nup: number, ny: number, np: number, t?: string) {
     cam.position.set(nx, w.ground.height(nx, nz) + nup, nz); a = (ny * Math.PI) / 180; b = (np * Math.PI) / 180
     if (t) e.now = Date.parse(t + ':00+05:45')
     e.post.cut(); e.post.settle = true
