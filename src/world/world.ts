@@ -7,6 +7,7 @@ import type { RegionId } from './places'
 import type { Synth } from './synth.worker'
 import { Terrain } from './terrain'
 import { water } from './water'
+import { vegetation } from './vegetation'
 
 const BASE = import.meta.env.BASE_URL
 
@@ -49,7 +50,10 @@ export class World {
     this.group.add(houses(data.town, hm))
     const waters = water(data)
     this.group.add(waters.group)
-    this.trash.push(this.terrain, hm, sat, waters)
+    const plants=vegetation(data,e.quality)
+    this.group.add(plants.group)
+    this.updates.push(plants.update)
+    this.trash.push(this.terrain, hm, sat, waters,plants)
     e.scene.add(this.group)
   }
   update(dt: number, cam: THREE.PerspectiveCamera) {
