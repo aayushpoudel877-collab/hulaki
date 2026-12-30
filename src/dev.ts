@@ -5,6 +5,8 @@ import type { RegionId } from './world/places'
 import { World } from './world/world'
 import { lensName, setLens } from './gfx/cinema'
 import { Weather, weatherName } from './gfx/weather'
+import { Person } from './world/person'
+import { Walk } from './world/walk'
 
 /** Free camera for looking at the land: ?fly=phewa&at=x,z,up,yaw,pitch&t=2026-10-29T06:20 (Nepal time). */
 export async function fly(q: URLSearchParams, step: (s: string, k: number) => void = () => {}, developer = true) {
@@ -23,11 +25,23 @@ export async function fly(q: URLSearchParams, step: (s: string, k: number) => vo
   const keys = new Set<string>()
   let a = (yaw * Math.PI) / 180, b = (pitch * Math.PI) / 180
   const cam = e.cam
-  const lens=setLens(cam,lensName(q.get('lens')))
+  const walking=q.get('mode')==='walk'
+  let walker:Walk|null=null
+  if(walking){
+    step('Preparing Nisha',.96)
+    walker=new Walk(w,await Person.load(base),cam)
+    a=walker.startYaw;b=-.10
+    document.getElementById('walk-objective')!.hidden=false
+    document.getElementById('desktop-hint')!.textContent='WASD walk · Shift jog · drag to orbit'
+    document.getElementById('mode-label')!.textContent='Walking preview'
+    document.getElementById('flight-controls')!.hidden=true
+    document.getElementById('run-control')!.hidden=false
+  }
+  const lens=setLens(cam,walking?'landscape':lensName(q.get('lens')))
   const fov = Number(q.get('fov'))
   if (q.has('fov') && Number.isFinite(fov)) cam.fov=THREE.MathUtils.clamp(fov,12,100)
   e.post.focalMm=lens.mm;e.post.aperture=lens.aperture;e.post.focus=lens.focus;e.post.grain=lens.grain;e.post.warp=lens.warp;e.post.sharpness=lens.sharp
-  const f=Number(q.get('focus')??12);e.post.focusAt=Number.isFinite(f)?THREE.MathUtils.clamp(f,.8,500):12
+  const f=Number(q.get('focus')??12);e.post.focusAt=walking?4:Number.isFinite(f)?THREE.MathUtils.clamp(f,.8,500):12
   e.post.aces=q.get('grade')==='aces'
   e.resize()
   cam.position.set(x, w.ground.height(x, z) + up, z)
@@ -64,6 +78,9 @@ export async function fly(q: URLSearchParams, step: (s: string, k: number) => vo
   let last = performance.now()
   const dir = new THREE.Vector3(),move = new THREE.Vector3(),right = new THREE.Vector3()
   const one = (dt: number) => {
+    if(walker){
+      walker.update(dt,keys,a,b);cam.updateMatrixWorld();weather.update(dt);w.update(dt,cam);e.draw(dt);return
+    }
     // yaw 0 looks north, 90 looks east
     dir.set(Math.sin(a) * Math.cos(b), Math.sin(b), -Math.cos(a) * Math.cos(b))
     const v = (keys.has('ShiftLeft') ? 220 : 30) * dt
@@ -86,8 +103,9 @@ export async function fly(q: URLSearchParams, step: (s: string, k: number) => vo
     w.update(dt, cam)
     e.draw(dt)
   }
+  if(walker) walker.update(0,keys,a,b)
   w.terrain.settleShadows()
-  if (developer) Object.assign(window, { e, w, THREE, load, weather, look(nx: number, nz: number, nup: number, ny: number, np: number, t?: string) {
+  if (developer) Object.assign(window, { e, w, THREE, load, weather, walker, look(nx: number, nz: number, nup: number, ny: number, np: number, t?: string) {
     cam.position.set(nx, w.ground.height(nx, nz) + nup, nz); a = (ny * Math.PI) / 180; b = (np * Math.PI) / 180
     if (t) e.now = Date.parse(t + ':00+05:45')
     e.post.cut(); e.post.settle = true
