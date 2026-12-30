@@ -258,7 +258,7 @@ const SURFACE = /* glsl */ `
     if (uTerraces > 0. && aux.r > .02) {
       float t = vBase / ${STEP.toFixed(1)}, w = fwidth(t) + .001, f = fract(t);
       float riser = smoothstep(.72 - w, .74 + w, f) * (1. - smoothstep(1. - w * .5, 1. + w, f));
-      float k = clamp(1.25 - w * 1.5, 0., 1.) * aux.r;
+      float k = (1. - smoothstep(.07,.40,w)) * (1. - smoothstep(150.,650.,D)) * aux.r;
       float sl = length(N.xz) / max(N.y, .05);
       vec2 dn = N.xz / max(length(N.xz), 1e-3);
       float ns = mix(sl, mix(sl * .12, min(sl * 3.4, 2.6), riser), k);
@@ -298,8 +298,16 @@ const SURFACE = /* glsl */ `
     vec2 g = vec2(texture(uNoise, P * .0052).b - texture(uNoise, P * .0052 + .004).b, texture(uNoise, P * .0052 + .31).b - texture(uNoise, P * .0052 + .314).b);
     N = normalize(N + vec3(g.x, 0., g.y) * k * (1.2 + 5. * slope));
     col *= 1. + (texture(uNoise, P * .0021).r - .5) * .35 * k;
+    float grain = texture(uNoise,P*.031).g;
+    float canopy = smoothstep(.015,.12,sat.g-max(sat.r,sat.b));
+    col *= 1. + (grain-.5)*k*(.24+.35*canopy);
+    rough = mix(rough,.79,k*.3);
   }
-  if (uWet > 0.) { col *= 1. - .35 * uWet; rough = mix(rough, .35, uWet); }
+  if (uWet > 0.) {
+    float pooling = texture(uNoise,P*.056).r;
+    float damp = uWet * mix(.4,1.,smoothstep(.26,.66,pooling)) * mix(.45,1.,smoothstep(.68,.95,N.y));
+    col *= 1. - .42 * damp; rough = mix(rough,.24,damp);
+  }
   col = mix(col, vec3(.62, .66, .72), uSnow * smoothstep(.62, .85, N.y) * .85);
   diffuseColor.rgb = col * mix(.45 + .55 * sky, 1., .25);
   roughnessFactor = clamp(rough, .3, 1.);
