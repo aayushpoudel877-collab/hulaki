@@ -1,49 +1,86 @@
 import * as THREE from 'three'
-import { Engine, type Quality } from './core/engine'
+import { Engine, QUALITY, type Quality } from './core/engine'
 import { loadTextures } from './gfx/textures'
 import type { RegionId } from './world/places'
 import { World } from './world/world'
 
 /** Free camera for looking at the land: ?fly=phewa&at=x,z,up,yaw,pitch&t=2026-10-29T06:20 (Nepal time). */
-export async function fly(q: URLSearchParams) {
-  const e = new Engine(document.getElementById('view') as HTMLCanvasElement, (q.get('q') as Quality) ?? 'medium')
+export async function fly(q: URLSearchParams, step: (s: string, k: number) => void = () => {}, developer = true) {
+  const quality = q.get('q') as Quality
+  const e = new Engine(document.getElementById('view') as HTMLCanvasElement, Object.hasOwn(QUALITY, quality) ? quality : 'medium')
   e.steady = q.has('steady')
-  if (q.get('t')) e.now = Date.parse(q.get('t') + ':00+05:45')
+  const date = Date.parse(q.get('t') + ':00+05:45')
+  if (Number.isFinite(date)) e.now = date
   const base = import.meta.env.BASE_URL
   const t0 = performance.now()
   const [tex] = await Promise.all([loadTextures(base, 4), e.sky.loadStars(base + 'data/stars/stars.bin')])
-  const w = await World.load(e, q.get('fly') as RegionId, tex, (s, k) => console.log(s, k))
+  const w = await World.load(e, q.get('fly') as RegionId, tex, step)
   const load = performance.now() - t0
-  const [x, z, up, yaw, pitch] = (q.get('at') ?? '0,0,60,0,-10').split(',').map(Number)
+  const coords = (q.get('at') ?? '0,0,60,0,-10').split(',').map(Number)
+  const [x, z, up, yaw, pitch] = coords.length === 5 && coords.every(Number.isFinite) ? coords : [0,0,60,0,-10]
   const keys = new Set<string>()
   let a = (yaw * Math.PI) / 180, b = (pitch * Math.PI) / 180
   const cam = e.cam
-  cam.fov = +(q.get('fov') ?? 60)
+  const fov = Number(q.get('fov') ?? 60)
+  cam.fov = Number.isFinite(fov) ? THREE.MathUtils.clamp(fov,35,100) : 60
   e.resize()
   cam.position.set(x, w.ground.height(x, z) + up, z)
   window.addEventListener('keydown', (k) => keys.add(k.code)); window.addEventListener('keyup', (k) => keys.delete(k.code))
-  e.canvas.onclick = () => e.canvas.requestPointerLock()
-  window.addEventListener('mousemove', (m) => { if (document.pointerLockElement) { a -= m.movementX * 0.0022; b -= m.movementY * 0.0022 } })
+  const lookDelta = (dx:number,dy:number) => {a -= dx*.003; b = THREE.MathUtils.clamp(b-dy*.003,-1.48,1.48)}
+  let drag: {id:number;x:number;y:number}|null = null
+  e.canvas.addEventListener('pointerdown', ev => {
+    if (ev.button !== 0) return
+    drag = {id:ev.pointerId,x:ev.clientX,y:ev.clientY}
+    e.canvas.setPointerCapture(ev.pointerId)
+  })
+  e.canvas.addEventListener('pointermove', ev => {
+    if (!drag || drag.id !== ev.pointerId) return
+    lookDelta(ev.clientX-drag.x,ev.clientY-drag.y)
+    drag.x=ev.clientX;drag.y=ev.clientY
+  })
+  const stopDrag = () => {drag=null}
+  e.canvas.addEventListener('pointerup',stopDrag)
+  e.canvas.addEventListener('pointercancel',stopDrag)
+  e.canvas.addEventListener('lostpointercapture',stopDrag)
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-key]')) {
+    const key = button.dataset.key!
+    button.addEventListener('pointerdown', ev => {ev.preventDefault();button.setPointerCapture(ev.pointerId);keys.add(key)})
+    for (const event of ['pointerup','pointercancel','lostpointercapture']) button.addEventListener(event,()=>keys.delete(key))
+  }
+  const clear = () => {keys.clear();drag=null}
+  window.addEventListener('blur',clear)
+  document.addEventListener('visibilitychange',clear)
   let last = performance.now()
   const dir = new THREE.Vector3()
   const one = (dt: number) => {
     // yaw 0 looks north, 90 looks east
     dir.set(Math.sin(a) * Math.cos(b), Math.sin(b), -Math.cos(a) * Math.cos(b))
     const v = (keys.has('ShiftLeft') ? 220 : 30) * dt
-    if (keys.has('KeyW')) cam.position.addScaledVector(dir, v)
-    if (keys.has('KeyS')) cam.position.addScaledVector(dir, -v)
+    const move = new THREE.Vector3()
+    if (keys.has('KeyW')) move.add(dir)
+    if (keys.has('KeyS')) move.sub(dir)
+    const right = new THREE.Vector3(Math.cos(a),0,Math.sin(a))
+    if (keys.has('KeyA')) move.sub(right)
+    if (keys.has('KeyD')) move.add(right)
+    if (keys.has('KeyE')) move.y++
+    if (keys.has('KeyQ')) move.y--
+    if (move.lengthSq()) cam.position.addScaledVector(move.normalize(),v)
+    const limit = w.data.meta.near/2 - 5
+    cam.position.x = THREE.MathUtils.clamp(cam.position.x,-limit,limit)
+    cam.position.z = THREE.MathUtils.clamp(cam.position.z,-limit,limit)
+    cam.position.y = THREE.MathUtils.clamp(cam.position.y,w.ground.height(cam.position.x,cam.position.z)+1.8,10000)
     cam.lookAt(dir.add(cam.position))
     w.update(dt, cam)
     e.draw(dt)
   }
   w.terrain.settleShadows()
-  Object.assign(window, { e, w, THREE, load, look(nx: number, nz: number, nup: number, ny: number, np: number, t?: string) {
+  if (developer) Object.assign(window, { e, w, THREE, load, look(nx: number, nz: number, nup: number, ny: number, np: number, t?: string) {
     cam.position.set(nx, w.ground.height(nx, nz) + nup, nz); a = (ny * Math.PI) / 180; b = (np * Math.PI) / 180
     if (t) e.now = Date.parse(t + ':00+05:45')
     e.post.cut(); e.post.settle = true
     one(0.016); w.terrain.settleShadows()
     for (let i = 0; i < 24; i++) one(0.016)
   } })
-  const loop = () => { const n = performance.now(), dt = Math.min((n - last) / 1000, 0.1); last = n; one(dt); requestAnimationFrame(loop) }
+  const loop = () => { const n = performance.now(), dt = Math.min((n - last) / 1000, 0.1); last = n; if (!document.hidden) one(dt); requestAnimationFrame(loop) }
   loop()
 }
