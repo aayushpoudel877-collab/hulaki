@@ -14,7 +14,7 @@
           <p class="nepali" lang="ne">हुलाकी</p>
           <h1 class="brand">Hulaki</h1>
           <p class="intro">Five roads across Nepal. Five undelivered letters. One journey home.</p>
-          <p class="preview">World exploration · development preview</p>
+          <p class="preview">Walking routes · development preview</p>
         </div>
         <form id="launch" class="fields">
           <label>Destination
@@ -29,14 +29,17 @@
           <label>Graphics quality
             <select id="quality"><option value="low">Low</option><option value="medium" selected>Balanced</option><option value="high">High</option></select>
           </label>
-          <label>Camera
+          <label>Experience
+            <select id="mode"><option value="walk">Walk with Nisha</option><option value="fly">Free-camera landscape</option></select>
+          </label>
+          <label>Free-camera lens
             <select id="lens"><option value="cinema">35 mm cinematic</option><option value="landscape">24 mm landscape</option><option value="portrait">85 mm portrait · f/1.8</option></select>
           </label>
           <label>Atmosphere
             <select id="weather"><option value="">Region default</option><option value="clear">Clear</option><option value="overcast">Overcast</option><option value="mist">Mist and shafts</option><option value="rain">Rain</option><option value="snow">Snow</option><option value="dust">Wind and dust</option></select>
           </label>
-          <button class="start" type="submit">Explore the landscape</button>
-          <p class="small">Free camera preview. Characters, story missions and vehicles are still being developed.</p>
+          <button class="start" type="submit">Begin the journey</button>
+          <p class="small">Play short walking routes on mapped Nepal terrain. The full story and vehicles are not yet available.</p>
         </form>
       </section>
     </main>
@@ -47,14 +50,15 @@
       <button id="retry" class="start" hidden>Return to menu</button>
     </section>
     <div id="hud" hidden>
-      <div class="hudbox"><strong id="destination"></strong><small class="desktop-hint">WASD move · Q/E altitude · Shift boost · drag to look</small><small>World preview</small></div>
+      <div class="hudbox"><strong id="destination"></strong><small id="desktop-hint" class="desktop-hint">WASD move · Q/E altitude · Shift boost · drag to look</small><small id="mode-label">World preview</small><div id="walk-objective" hidden style="margin-top:10px;max-width:240px"><strong id="objective"></strong><small id="distance"></small><small id="journal"></small></div></div>
       <div style="display:flex;gap:6px;pointer-events:auto"><button id="weather-cycle" class="hudbox">Weather</button><button id="back">Menu</button></div>
     </div>
     <div id="touch" hidden aria-label="Camera controls">
       <div class="dpad">
         <button data-key="KeyW" aria-label="Forward">↑</button><button data-key="KeyA" aria-label="Left">←</button><button data-key="KeyS" aria-label="Backward">↓</button><button data-key="KeyD" aria-label="Right">→</button>
       </div>
-      <div class="vertical"><button data-key="KeyE" aria-label="Climb">+</button><button data-key="KeyQ" aria-label="Descend">−</button></div>
+      <div class="vertical" id="flight-controls"><button data-key="KeyE" aria-label="Climb">+</button><button data-key="KeyQ" aria-label="Descend">−</button></div>
+      <div class="vertical" id="run-control" hidden><button data-key="ShiftLeft" aria-label="Jog">Run</button></div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
