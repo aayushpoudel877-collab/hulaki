@@ -71,7 +71,23 @@ export function houseMaterial(tex: TextureSet) {
           if (shop) { float o = rect(f - vec2(.5, .4), vec2(.44, .4), w); c = mix(c, vec3(.05, .055, .06) + .06 * id2, o); }
         }
       }
-      diffuseColor.rgb = c; roughnessFactor = clamp(ro, .25, 1.);
+      // Directional rain streaks, paint erosion, oxidation and fine scratches break perfect surfaces.
+      float closeDetail=1.-smoothstep(12.,75.,D);
+      float weathering=texture(uNoise,vec2(m.x*.28+seed,m.y*.055)).b;
+      float streak=texture(uNoise,vec2(m.x*1.5+seed,m.y*.075)).r;
+      float micro=texture(uNoise,m*3.8+seed).b;
+      float wear=smoothstep(.51,.72,weathering)*closeDetail;
+      c *= 1.-wear*.19;
+      c *= 1.-smoothstep(.57,.78,streak)*(.10+.18*uWetness)*(face==1?0.:1.);
+      float metalRoof = face==2 && layer>7.5 && layer<8.5 ? 1.:0.;
+      float scratch=smoothstep(.76,.91,texture(uNoise,vec2(m.x*7.4,m.y*.55)).b)*closeDetail*metalRoof;
+      c=mix(c,c*1.6+vec3(.028),scratch*.55);
+      ro=clamp(ro+(micro-.5)*.18*closeDetail+wear*.12,.23,1.);
+      float wet=uWetness*(.32+.45*smoothstep(.25,.7,weathering));
+      c*=1.-wet*.25;
+      roughnessFactor=clamp(mix(ro,.29,wet),.23,1.);
+      metalnessFactor=mix(0.,.53,metalRoof*(1.-wear));
+      diffuseColor.rgb = c;
       vec3 n2 = normalize(N + (T * dn.x + B * dn.y) * near * .8);
       normal = normalize((viewMatrix * vec4(n2, 0.)).xyz);
       totalEmissiveRadiance += glow_;
