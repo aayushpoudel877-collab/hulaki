@@ -6,6 +6,7 @@ import { houseMaterial, houses } from './houses'
 import type { RegionId } from './places'
 import type { Synth } from './synth.worker'
 import { Terrain } from './terrain'
+import { water } from './water'
 
 const BASE = import.meta.env.BASE_URL
 
@@ -46,7 +47,9 @@ export class World {
     e.lat = data.meta.lat; e.lon = data.meta.lon
     const hm = houseMaterial(tex)
     this.group.add(houses(data.town, hm))
-    this.trash.push(this.terrain, hm, sat)
+    const waters = water(data)
+    this.group.add(waters.group)
+    this.trash.push(this.terrain, hm, sat, waters)
     e.scene.add(this.group)
   }
   update(dt: number, cam: THREE.PerspectiveCamera) {
