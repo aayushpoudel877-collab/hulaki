@@ -3,11 +3,53 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Hulaki</title>
-    <style>html, body { margin: 0; height: 100%; background: #10151c; overflow: hidden } canvas { display: block; width: 100vw; height: 100vh }</style>
+    <meta name="theme-color" content="#142323" />
+    <title>Hulaki — हुलाकी</title>
   </head>
   <body>
-    <canvas id="view"></canvas>
+    <canvas id="view" aria-label="Three-dimensional landscape"></canvas>
+    <main id="menu">
+      <section class="panel">
+        <div>
+          <p class="nepali" lang="ne">हुलाकी</p>
+          <h1 class="brand">Hulaki</h1>
+          <p class="intro">Five roads across Nepal. Five undelivered letters. One journey home.</p>
+          <p class="preview">World exploration · development preview</p>
+        </div>
+        <form id="launch" class="fields">
+          <label>Destination
+            <select id="place">
+              <option value="phewa">Pokhara — Phewa Lake</option>
+              <option value="bhaktapur">Bhaktapur — the old town</option>
+              <option value="kagbeni">Kagbeni — Mustang</option>
+              <option value="langtang">Langtang — the valley</option>
+              <option value="khumbu">Khumbu — Kala Patthar</option>
+            </select>
+          </label>
+          <label>Graphics quality
+            <select id="quality"><option value="low">Low</option><option value="medium" selected>Balanced</option><option value="high">High</option></select>
+          </label>
+          <button class="start" type="submit">Explore the landscape</button>
+          <p class="small">Free camera preview. Characters, story missions and vehicles are still being developed.</p>
+        </form>
+      </section>
+    </main>
+    <section id="loading" hidden aria-live="polite">
+      <strong id="loading-title">Preparing the landscape</strong>
+      <p id="loading-text">Reading terrain data…</p>
+      <progress id="progress" max="1" value="0"></progress>
+      <button id="retry" class="start" hidden>Return to menu</button>
+    </section>
+    <div id="hud" hidden>
+      <div class="hudbox"><strong id="destination"></strong><small class="desktop-hint">WASD move · Q/E altitude · Shift boost · drag to look</small><small>World preview</small></div>
+      <button id="back">Menu</button>
+    </div>
+    <div id="touch" hidden aria-label="Camera controls">
+      <div class="dpad">
+        <button data-key="KeyW" aria-label="Forward">↑</button><button data-key="KeyA" aria-label="Left">←</button><button data-key="KeyS" aria-label="Backward">↓</button><button data-key="KeyD" aria-label="Right">→</button>
+      </div>
+      <div class="vertical"><button data-key="KeyE" aria-label="Climb">+</button><button data-key="KeyQ" aria-label="Descend">−</button></div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
