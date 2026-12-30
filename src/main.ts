@@ -42,7 +42,7 @@ async function launch(q:URLSearchParams, developer=false) {
 }
 id<HTMLFormElement>('launch').onsubmit = event => {
   event.preventDefault()
-  void launch(new URLSearchParams({fly:id<HTMLSelectElement>('place').value,q:id<HTMLSelectElement>('quality').value}))
+  void launch(new URLSearchParams({fly:id<HTMLSelectElement>('place').value,q:id<HTMLSelectElement>('quality').value,lens:id<HTMLSelectElement>('lens').value,weather:id<HTMLSelectElement>('weather').value}))
 }
 const q = new URLSearchParams(location.search)
 if (q.has('fly')) void launch(q,true)
