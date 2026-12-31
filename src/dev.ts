@@ -8,6 +8,7 @@ import { Weather, weatherName } from './gfx/weather'
 import { Person } from './world/person'
 import { Walk } from './world/walk'
 import { Campaign,CHAPTERS } from './story/campaign'
+import { WorldSound } from './gfx/sound'
 
 /** Free camera for looking at the land: ?fly=phewa&at=x,z,up,yaw,pitch&t=2026-10-29T06:20 (Nepal time). */
 export async function fly(q: URLSearchParams, step: (s: string, k: number) => void = () => {}, developer = true) {
@@ -36,7 +37,7 @@ export async function fly(q: URLSearchParams, step: (s: string, k: number) => vo
     walker=new Walk(w,await Person.load(base),cam,story?CHAPTERS.find(c=>c.id===w.id)?.route:undefined)
     a=walker.startYaw;b=-.10
     document.getElementById('walk-objective')!.hidden=false
-    document.getElementById('desktop-hint')!.textContent='WASD walk · Shift jog · drag to orbit'
+    document.getElementById('desktop-hint')!.textContent='WASD walk · Shift jog · B bell · drag to orbit'
     document.getElementById('mode-label')!.textContent='Walking preview'
     document.getElementById('flight-controls')!.hidden=true
     document.getElementById('run-control')!.hidden=false
@@ -56,6 +57,8 @@ export async function fly(q: URLSearchParams, step: (s: string, k: number) => vo
   const weatherButton=document.getElementById('weather-cycle')
   const cycleWeather=()=>{const current=weather.cycle();if(weatherButton)weatherButton.textContent='Weather · '+current}
   if(weatherButton){weatherButton.textContent='Weather · '+weatherName(climate,w.id);weatherButton.onclick=cycleWeather}
+  const sound=new WorldSound()
+  window.addEventListener('keydown',ev=>{if(ev.code==='KeyB'&&!ev.repeat)sound.bell()})
   window.addEventListener('keydown',ev=>{if(ev.code==='KeyM'&&!ev.repeat)cycleWeather()})
   window.addEventListener('keydown', (k) => keys.add(k.code)); window.addEventListener('keyup', (k) => keys.delete(k.code))
   const lookDelta = (dx:number,dy:number) => {a -= dx*.003; b = THREE.MathUtils.clamp(b-dy*.003,-1.48,1.48)}
@@ -86,7 +89,9 @@ export async function fly(q: URLSearchParams, step: (s: string, k: number) => vo
   const dir = new THREE.Vector3(),move = new THREE.Vector3(),right = new THREE.Vector3()
   const one = (dt: number) => {
     if(walker){
-      walker.update(dt,campaign?.paused?pausedKeys:keys,a,b);campaign?.update(dt,a);cam.updateMatrixWorld();weather.update(dt);w.update(dt,cam);e.draw(dt);return
+      const ox=walker.pos.x,oz=walker.pos.z
+      walker.update(dt,campaign?.paused?pausedKeys:keys,a,b);campaign?.update(dt,a);
+      sound.step(dt,dt?Math.hypot(walker.pos.x-ox,walker.pos.z-oz)/dt:0,w.id==='bhaktapur'||w.ground.at(walker.pos.x,walker.pos.z,1)>.2);cam.updateMatrixWorld();weather.update(dt);w.update(dt,cam);e.draw(dt);return
     }
     // yaw 0 looks north, 90 looks east
     dir.set(Math.sin(a) * Math.cos(b), Math.sin(b), -Math.cos(a) * Math.cos(b))
