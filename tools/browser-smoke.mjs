@@ -20,6 +20,28 @@ try {
   await page.getByRole('heading',{name:'Hulaki',exact:true}).waitFor()
   await page.screenshot({path:out+'/menu.png'})
   await page.close()
+  // Urban mode: render an actual street, accelerate, brake and enter/exit the vehicle.
+  const urban=await browser.newPage({viewport:{width:1280,height:720}})
+  const urbanErrors=[]
+  urban.on('pageerror',e=>urbanErrors.push(e.message));urban.on('console',m=>{if(m.type()==='error')urbanErrors.push(m.text())})
+  try{
+    await urban.goto(base+'/?fly=phewa&mode=city&q=low&steady&weather=clear',{waitUntil:'domcontentloaded'})
+    await urban.locator('#city-hud').waitFor({state:'visible',timeout:180000})
+    await urban.waitForFunction(()=>window.city?.traffic?.length>0&&window.e?.r?.info.render.calls>0,{},{timeout:90000})
+    await urban.screenshot({path:out+'/city-driving.png',timeout:90000})
+    const start=await urban.evaluate(()=>window.city.pos.toArray())
+    await urban.keyboard.down('w')
+    try{await urban.waitForFunction(start=>Math.hypot(window.city.pos.x-start[0],window.city.pos.z-start[2])>.35,start,{timeout:90000})}finally{await urban.keyboard.up('w')}
+    await urban.keyboard.down('Space')
+    try{await urban.waitForFunction(()=>Math.abs(window.city.speed)<.4,{},{timeout:60000})}finally{await urban.keyboard.up('Space')}
+    await urban.keyboard.press('f')
+    await urban.waitForFunction(()=>window.city.driving===false,{},{timeout:30000})
+    await urban.screenshot({path:out+'/city-on-foot.png',timeout:90000})
+    await urban.keyboard.press('f')
+    await urban.waitForFunction(()=>window.city.driving===true,{},{timeout:30000})
+    report.push({region:'city',traffic:await urban.evaluate(()=>window.city.traffic.length),movement:true,enterExit:true,errors:urbanErrors})
+  }catch(error){report.push({region:'city',failure:String(error),errors:urbanErrors});await urban.screenshot({path:out+'/city-failure.png',timeout:15000}).catch(()=>{})}
+  finally{await urban.close()}
   for(const region of ['phewa','bhaktapur','kagbeni','langtang','khumbu']) {
     const p=await browser.newPage({viewport:{width:960,height:540}})
     const errors=[]
