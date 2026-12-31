@@ -64,7 +64,7 @@ export class Person {
       geom.setIndex(new THREE.BufferAttribute(p.n<65536?new Uint16Array(b,s+p.idx,p.tri*3).slice():new Uint32Array(b,s+p.idx,p.tri*3).slice(),1))
       const [map,normalMap]=await Promise.all([texture(p.tex),p.norm?texture(p.norm,true):Promise.resolve(null)])
       const cut=p.kind==='hair'||p.kind==='brow'
-      const material=pbr({map,normalMap,roughness:p.kind==='eye'?.2:p.kind==='skin'?.72:.87,metalness:0,alphaTest:cut?.48:0,side:p.two?THREE.DoubleSide:THREE.FrontSide,normalScale:new THREE.Vector2(.6,.6)})
+      const material=pbr({map,normalMap,roughness:p.kind==='eye'?.2:p.kind==='skin'?.72:.87,metalness:0,alphaTest:cut?.48:0,side:p.two?THREE.DoubleSide:THREE.FrontSide,normalScale:new THREE.Vector2(.6,.6)},p.kind==='skin'?{surface:'float pores=texture(uNoise,vW.xz*52.+vW.y*23.).r;roughnessFactor=clamp(roughnessFactor+(pores-.5)*.13,.45,.93);diffuseColor.rgb*=.94+.12*pores;',finish:'float wrap=max(dot(normalize(uCam-vW),uSunDir),0.);c+=diffuseColor.rgb*vec3(.06,.022,.012)*wrap*terrainSun(vW);'}:{})
       const mesh=new THREE.SkinnedMesh(geom,material);mesh.name=p.name
       mesh.castShadow=p.kind!=='brow';mesh.receiveShadow=true;mesh.frustumCulled=false
       person.group.add(mesh);mesh.updateMatrixWorld(true);mesh.bind(skeleton,mesh.matrixWorld)

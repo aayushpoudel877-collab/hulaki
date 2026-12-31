@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { World } from './world'
 import { pbr } from '../gfx/shared'
+import { roadMaps } from '../gfx/street-material'
 
 export type Road={p:number[];k:string;w:number;n?:string}
 type Segment={ax:number;az:number;bx:number;bz:number;w:number;road:Road}
@@ -48,14 +49,15 @@ function makeGeometry(a:Surface) {
 export class Streets {
   readonly group=new THREE.Group()
   private lastX=Infinity;private lastZ=Infinity
-  private asphalt=pbr({color:0x545653,roughness:.88,side:THREE.DoubleSide},{
+  private asphalt=pbr({color:0xffffff,roughness:1,side:THREE.DoubleSide},{
     surface:`float aggregate=texture(uNoise,vW.xz*8.3).r;float wear=texture(uNoise,vW.xz*.19).g;float fine=texture(uNoise,vW.xz*36.).b;
-    diffuseColor.rgb*=.64+.46*aggregate+.16*fine+.19*wear;
-    float damp=uWetness*(.55+.45*wear);diffuseColor.rgb*=1.-damp*.31;roughnessFactor=mix(.88,.29,damp);`
+    diffuseColor.rgb*=.87+.16*aggregate+.08*fine+.12*wear;
+    float tire=texture(uNoise,vW.xz*.12).r;float puddle=smoothstep(.48,.76,wear*.7+tire*.3);float damp=uWetness*(.48+.52*puddle);
+    diffuseColor.rgb*=1.-damp*.48;roughnessFactor=mix(roughnessFactor,.14+.13*wear,damp);`
   })
   private curb=pbr({color:0x98958a,roughness:.91,side:THREE.DoubleSide},{surface:'diffuseColor.rgb*=.74+.34*texture(uNoise,vW.xz*2.3).r;'})
   private paint=pbr({color:0xe5e0cd,roughness:.83,side:THREE.DoubleSide},{surface:'diffuseColor.rgb*=.75+.3*texture(uNoise,vW.xz*13.).r;'})
-  constructor(private w:World,private network:Roads){this.group.name='Urban road surfaces';w.group.add(this.group)}
+  constructor(private w:World,private network:Roads){this.group.name='Urban road surfaces';w.group.add(this.group);Object.assign(this.asphalt,roadMaps(w.e.r));this.asphalt.normalScale.set(.68,.68);this.asphalt.needsUpdate=true}
   async loadTextures(base:string){
     try{
       const root=base+'data/city/',manifest=await fetch(root+'manifest.json').then(r=>r.json())
@@ -64,7 +66,7 @@ export class Streets {
       const [map,normal,rough]=await Promise.all(['asphalt-color.jpg','asphalt-normal.jpg','asphalt-roughness.jpg'].map(f=>loader.loadAsync(root+f)))
       for(const t of [map,normal,rough]){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(8,this.w.e.r.capabilities.getMaxAnisotropy())}
       map.colorSpace=THREE.SRGBColorSpace
-      this.asphalt.color.set(0xcacaca);this.asphalt.map=map;this.asphalt.normalMap=normal;this.asphalt.roughnessMap=rough;this.asphalt.normalScale.set(.63,.63);this.asphalt.needsUpdate=true
+      this.asphalt.map?.dispose();this.asphalt.normalMap?.dispose();this.asphalt.roughnessMap?.dispose();this.asphalt.color.set(0xffffff);this.asphalt.map=map;this.asphalt.normalMap=normal;this.asphalt.roughnessMap=rough;this.asphalt.normalScale.set(.63,.63);this.asphalt.needsUpdate=true
     }catch{ /* Procedural fallback remains valid offline. */ }
   }
   update(x:number,z:number){

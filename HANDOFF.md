@@ -14,7 +14,7 @@ npm run build
 npm run dev
 ```
 
-Choose Story mode (five letter deliveries, local save), Free walking (choose any region), or Free camera (landscape inspection). WASD / arrows walk; Shift jogs; drag orbits; E delivers the letter when close; B rings the postal bell; M changes weather. On touch devices use the on-screen movement and delivery controls.
+Choose Urban free roam (drive in Pokhara, F to exit/re-enter, Space to brake, C to cycle camera, H to hide HUD). Choose Story mode (five letter deliveries, local save), Free walking (choose any region), or Free camera (landscape inspection). WASD / arrows walk; Shift jogs; drag orbits; E delivers the letter when close; B rings the postal bell; M changes weather. On touch devices use the on-screen movement and delivery controls.
 
 ## Current implementation
 
@@ -23,12 +23,14 @@ Choose Story mode (five letter deliveries, local save), Free walking (choose any
 - Five short campaign chapters with the original letters, recipient models in the first four, choices, replies, local resume and end credits narrative. Free walking is independent of campaign progress.
 - Procedural and instanced architecture kit geometry (windows, doors, shutters, roof tanks, firewood, poles, laundry, solar panels); approximate original geometric interpretations of real Nepal landmarks, regional prayer flags, pots, benches, street lighting fixtures, ground cover, trees and stones.
 - Shared PBR lighting, normal maps, weathering, directional shadow mapping, mapped water, particles, bloom, AO, volumetric haze, temporal antialiasing and color grading. WebGL 2, not Unreal Engine 5, Nanite or Lumen. Dynamic resolution adapts to performance.
-- Original synthesized wind, footstep and bell sound effects. No external audio or microphone permissions.
+- Original synthesized wind, footstep, bell, engine RPM, road tire and rain sound effects.
+- Original city sandbox with vehicle controls, traffic, animated pedestrians, real road centerlines, road surfacing, signage and minimap. Three live camera modes (35 mm chase, shoulder, 24 mm dashboard/body camera); weather/time controls and a capture HUD toggle.
+- Self-contained, tileable PBR road textures generated deterministically from aggregate and fissure height fields, with normal and roughness maps; optional CC0 Poly Haven material remains a build enhancement. Wetness varies roughness, darkening and reflectivity. ACES fitted color curve, existing AO/bloom/fog, subtle optical effects. Skin material uses an approximate warm backlight and micro-roughness, not a full subsurface-scattering renderer. No external audio or microphone permissions.
 - GitHub workflows build and test the package, plus regional browser smoke tests. The latest smoke workflow tests real movement in the first region and stages the player near each recipient to test letter UI and local progress; this is not a full human playthrough.
 
 ## Remaining work
 
-The compact five-chapter version does not yet implement the original spec's entire mission chain: glider, rowboat, multi-party encounters, flame game, rockfall puzzle, stamina, photo album or realistic vehicles and traffic. Landmark meshes are approximate handmade geometry, not licensed photogrammetry/scan assets. Better animations, curated high-resolution local assets, collision geometry, traffic AI and performance optimization for low-end phones remain. The game is browser-hosted, not approved or published as a YouTube Playable. No third-party ad code is injected.
+The compact five-chapter version does not yet implement the original spec's entire mission chain: glider, rowboat, multi-party encounters, flame game, rockfall puzzle, stamina, photo album or fully simulated vehicles and traffic (the original city sandbox is functional but still a simplified model). Landmark meshes are approximate handmade geometry, not licensed photogrammetry/scan assets. Better animations, curated high-resolution local assets, collision geometry, traffic AI and performance optimization for low-end phones remain. The game is browser-hosted, not approved or published as a YouTube Playable. No third-party ad code is injected.
 
 Original detailed narrative, coordinates, credits and data formats: [notes.md](specs/001-hulaki-game/notes.md). Original requirements: [spec.md](specs/001-hulaki-game/spec.md).
 

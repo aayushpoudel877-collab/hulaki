@@ -52,6 +52,7 @@ export class Weather {
     this.points.name='Weather particles';this.points.renderOrder=1000
     e.scene.add(this.points)
   }
+  get wetness(){return this.state.wet}
   set(name:WeatherName){this.target=name}
   cycle(){const values=Object.keys(WEATHER) as WeatherName[];this.set(values[(values.indexOf(this.target)+1)%values.length]);return this.target}
   update(dt:number){

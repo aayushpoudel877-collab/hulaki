@@ -60,3 +60,14 @@ select:disabled{opacity:.55}
 #city-action{pointer-events:auto;background:#d7dfd3;color:#182c28;border:0;padding:9px 13px;font-weight:650}
 @media(pointer:coarse){.city-driving{bottom:116px}.city-map-shell{bottom:116px}#city-status{display:none}}
 @media(max-width:600px){#city-speed{font-size:24px}.city-driving{padding:8px}.city-map-shell{left:10px}}
+
+#hud-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px;pointer-events:auto;max-width:min(62vw,520px)}
+#hud-actions button{font-size:12px;padding:8px 11px;background:#101819c7;border-color:#ffffff25}
+.clean-view #hud>.hudbox,.clean-view #city-hud,.clean-view #navigation,.clean-view #touch{visibility:hidden}
+.clean-view #hud-actions>button:not(#clean-view){display:none}
+.clean-view #clean-view{opacity:.38}
+#city-status{display:none}
+.city-driving{background:linear-gradient(90deg,transparent,#101719d0);border-left:0;min-width:126px;padding:9px 12px}
+#city-action{background:#101719dc;color:#e6e7e0;font-size:12px;border:1px solid #ffffff35;padding:7px 10px}
+#city-map{width:clamp(112px,14vw,163px);box-shadow:0 2px 16px #0008}
+@media(max-width:650px){#hud-actions{max-width:58vw}#hud-actions button{font-size:11px;padding:6px 8px}.hudbox{padding:8px;max-width:40vw}.desktop-hint{display:none}}

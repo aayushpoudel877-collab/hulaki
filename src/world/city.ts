@@ -35,6 +35,12 @@ export class City {
   speed=0;driving=true
   private heading=0;private steering=0;private camReady=false
   private move=new THREE.Vector3()
+  cameraMode=0
+  footSpeed=0
+  private bob=0
+  private lastDriving=true
+  private viewNames=['35 mm chase','Shoulder cam','Dash / body cam']
+  private cameraButton=document.getElementById('camera-cycle') as HTMLButtonElement
   private cameraTarget=new THREE.Vector3()
   private cameraPosition=new THREE.Vector3()
   private map=document.getElementById('city-map') as HTMLCanvasElement
@@ -59,6 +65,8 @@ export class City {
     this.spawnTraffic(x,z)
     this.decorate(x,z)
     this.prompt.onclick=()=>this.toggle()
+    this.cameraButton.hidden=false;this.cameraButton.textContent=this.viewNames[0];this.cameraButton.onclick=()=>this.cycleCamera()
+    window.addEventListener('keydown',e=>{if(e.code==='KeyC'&&!e.repeat)this.cycleCamera()})
     window.addEventListener('keydown',e=>{if(e.code==='KeyF'&&!e.repeat)this.toggle()})
   }
 
@@ -125,6 +133,7 @@ export class City {
     }
     this.w.group.add(group)
   }
+  cycleCamera(){this.cameraMode=(this.cameraMode+1)%this.viewNames.length;this.cameraButton.textContent=this.viewNames[this.cameraMode];this.camReady=false;this.w.e.post.cut()}
   toggle(){
     if(this.driving){
       if(Math.abs(this.speed)>1.2)return
@@ -135,7 +144,7 @@ export class City {
     }else if(Math.hypot(this.foot.x-this.pos.x,this.foot.z-this.pos.z)<3.5){
       this.driving=true;this.avatar.group.visible=false
     }
-    this.camReady=false
+    this.camReady=false;this.w.e.post.cut()
   }
   private safe(x:number,z:number,margin:number){
     const limit=this.w.data.meta.near/2-4
@@ -170,6 +179,7 @@ export class City {
       const r=Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'))
       this.move.set(Math.sin(a)*f+Math.cos(a)*r,0,Math.cos(a)*f-Math.sin(a)*r)
       const len=this.move.length(),speed=keys.has('ShiftLeft')?2.5:1.25
+      this.footSpeed=len>.01?speed:0
       this.move.normalize().multiplyScalar(dt*speed)
       if(this.safe(this.foot.x+this.move.x,this.foot.z+this.move.z,0)){this.foot.x+=this.move.x;this.foot.z+=this.move.z}
       this.foot.y=g.height(this.foot.x,this.foot.z)
@@ -192,14 +202,27 @@ export class City {
       p.person.group.position.set(s.x,g.height(s.x,s.z),s.z);p.person.group.rotation.y=s.yaw;p.person.animate(dt,'walk',.86)
     }
     const focus=this.driving?this.pos:this.foot,a=this.heading+orbit
-    const fx=Math.sin(a),fz=Math.cos(a),distance=this.driving?6.6:3.8,height=this.driving?2.65:1.95
+    const fx=Math.sin(a),fz=Math.cos(a),first=this.cameraMode===2,shoulder=this.cameraMode===1
+    const distance=this.driving?(shoulder?5.2:8.5):(shoulder?2.6:4.5),height=this.driving?(shoulder?1.9:2.9):(shoulder?1.67:2.05)
+    const focal=first?24:35
+    if(this.lastDriving!==this.driving||Math.abs(cam.getFocalLength()-focal)>.2){cam.setFocalLength(focal);this.w.e.post.focalMm=focal;this.w.e.post.cut();this.lastDriving=this.driving}
+    this.bob+=dt*(this.driving?Math.abs(this.speed)*2:1.8+this.footSpeed*4)
+    const shake=this.driving?Math.min(.025,Math.abs(this.speed)*.0011):Math.min(.025,this.footSpeed*.012)
+    this.avatar.group.visible=!this.driving&&!first
+    this.w.e.post.motion=this.driving?Math.min(.0035,Math.abs(this.speed)*.00017):first?Math.min(.0015,this.footSpeed*.0006):0
+    this.w.e.post.focusAt=this.driving?8:4
+    this.w.e.post.focus=first?0:this.w.e.quality==='high'?.30:0
     let back=distance
     for(;back>1.4;back-=.5){if(g.at(focus.x-fx*back,focus.z-fz*back,3)<.36)break}
-    this.cameraPosition.set(focus.x-fx*back,focus.y+height+Math.max(-.4,Math.min(1.8,-pitch*2.5)),focus.z-fz*back)
+    this.cameraPosition.set(focus.x-fx*back+Math.cos(a)*(shoulder?.65:0),focus.y+height+Math.max(-.4,Math.min(1.8,-pitch*2.5)),focus.z-fz*back-Math.sin(a)*(shoulder?.65:0))
+    if(first)this.cameraPosition.set(focus.x+fx*(this.driving?1.45:.12),focus.y+(this.driving?1.50:1.58),focus.z+fz*(this.driving?1.45:.12))
+    this.cameraPosition.y+=Math.sin(this.bob)*shake
     this.cameraPosition.y=Math.max(this.cameraPosition.y,g.height(this.cameraPosition.x,this.cameraPosition.z)+1.1)
-    this.cameraTarget.set(focus.x+fx*(this.driving?5.7:3.1),focus.y+(this.driving?1.45:1.55),focus.z+fz*(this.driving?5.7:3.1))
+    const ahead=first?14:this.driving?7:3.5
+    this.cameraTarget.set(focus.x+fx*ahead,focus.y+(this.driving?1.45:1.55)+Math.sin(pitch)*ahead,focus.z+fz*ahead)
     if(!this.camReady){cam.position.copy(this.cameraPosition);this.camReady=true}else cam.position.lerp(this.cameraPosition,1-Math.exp(-dt*8))
     cam.lookAt(this.cameraTarget)
+    if(first)cam.rotateZ(Math.sin(this.bob*.5)*shake*.25)
     this.streets.update(focus.x,focus.z)
     this.speedout.textContent=this.driving?Math.round(Math.abs(this.speed)*3.6)+' km/h':'On foot'
     this.status.textContent=this.driving?'W/S throttle · A/D steer · Space brake':'WASD walk · Shift jog'

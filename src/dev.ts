@@ -47,25 +47,33 @@ export async function fly(q: URLSearchParams, step: (s: string, k: number) => vo
     if(story){step('Opening the letter',.98);campaign=await Campaign.create(w,walker,base,e.quality,q.has('skipintro'))}
   }
   if(urban){step('Opening the city',.96);city=await City.create(w,base);a=0;b=0;document.getElementById('mode-label')!.textContent='Urban free roam';document.getElementById('desktop-hint')!.textContent='Drag to orbit · F enter or exit · M weather';document.getElementById('flight-controls')!.hidden=true;document.getElementById('run-control')!.hidden=true}
-  const lens=setLens(cam,urban?'landscape':walking?'cinema':lensName(q.get('lens')))
+  const lens=setLens(cam,urban?'cinema':walking?'cinema':lensName(q.get('lens')))
   const fov = Number(q.get('fov'))
   if (q.has('fov') && Number.isFinite(fov)) cam.fov=THREE.MathUtils.clamp(fov,12,100)
   e.post.focalMm=lens.mm;e.post.aperture=lens.aperture;e.post.focus=lens.focus;e.post.grain=lens.grain;e.post.warp=lens.warp;e.post.sharpness=lens.sharp
   const f=Number(q.get('focus')??12);e.post.focusAt=walking?4:Number.isFinite(f)?THREE.MathUtils.clamp(f,.8,500):12
-  e.post.aces=q.get('grade')==='aces'
-  if(walking||urban){e.post.focus=0;e.post.sharpness=.34;e.post.aoK=1.25;e.post.grain=.004;e.post.grade.exposure=1.13;e.post.grade.sat=1.10}
+  e.post.aces=q.get('grade')==='aces'||urban
+  if(urban){e.post.optics=.65;e.post.grain=.009;e.post.grade.bloom=.019;e.post.grade.vignette=.10}
+  if(walking||urban){e.post.focus=0;e.post.sharpness=.34;e.post.aoK=1.25;e.post.grain=urban?.009:.004;e.post.grade.exposure=urban?.94:1.13;e.post.grade.sat=urban?.91:1.10}
   e.resize()
   cam.position.set(x, w.ground.height(x, z) + up, z)
-  const climate=q.get('weather')||((urban||story&&w.id==='phewa')?'clear':null)
+  const climate=q.get('weather')||((urban||story&&w.id==='phewa')?'overcast':null)
   const weather=new Weather(e,w.terrain,weatherName(climate,w.id),city?.pos.y??walker?.pos.y??w.ground.height(x,z))
   const weatherButton=document.getElementById('weather-cycle')
   const cycleWeather=()=>{const current=weather.cycle();if(weatherButton)weatherButton.textContent='Weather · '+current}
   if(weatherButton){weatherButton.textContent='Weather · '+weatherName(climate,w.id);weatherButton.onclick=cycleWeather}
+  const lightButton=document.getElementById('light-cycle')!
+  const lighting=[['Morning',8,30],['Golden hour',16,45],['Twilight',18,15],['Midday',12,0]] as const
+  let lightIndex=0
+  if(urban){lightButton.hidden=false;lightButton.onclick=()=>{lightIndex=(lightIndex+1)%lighting.length;const [name,h,m]=lighting[lightIndex];e.now=Date.UTC(2026,9,29,h-5,m-45);e.post.settle=true;lightButton.textContent=name}}
+  const clean=document.getElementById('clean-view')!
+  const capture=()=>{const active=document.body.classList.toggle('clean-view');clean.textContent=active?'Show HUD':'Hide HUD'}
+  clean.onclick=capture;window.addEventListener('keydown',ev=>{if(ev.code==='KeyH'&&!ev.repeat)capture()})
   const sound=new WorldSound()
   window.addEventListener('keydown',ev=>{if(ev.code==='KeyB'&&!ev.repeat)sound.bell()})
   window.addEventListener('keydown',ev=>{if(ev.code==='KeyM'&&!ev.repeat)cycleWeather()})
   window.addEventListener('keydown', (k) => keys.add(k.code)); window.addEventListener('keyup', (k) => keys.delete(k.code))
-  const lookDelta = (dx:number,dy:number) => {a -= dx*.003; b = THREE.MathUtils.clamp(b-dy*.003,-1.48,1.48)}
+  const lookDelta = (dx:number,dy:number) => {a -= dx*.003; b = THREE.MathUtils.clamp(b-dy*.003,urban?-.48:-1.48,urban?.48:1.48)}
   let drag: {id:number;x:number;y:number}|null = null
   e.canvas.addEventListener('pointerdown', ev => {
     if (ev.button !== 0) return
@@ -92,7 +100,7 @@ export async function fly(q: URLSearchParams, step: (s: string, k: number) => vo
   let last = performance.now()
   const dir = new THREE.Vector3(),move = new THREE.Vector3(),right = new THREE.Vector3()
   const one = (dt: number) => {
-    if(city){city.update(dt,keys,cam,a,b);cam.updateMatrixWorld();weather.update(dt);w.update(dt,cam);e.draw(dt);return}
+    if(city){city.update(dt,keys,cam,a,b);sound.vehicle(city.driving,city.speed,keys.has('KeyW'),keys.has('Space'));sound.step(dt,city.driving?0:city.footSpeed,true);sound.climate(weather.wetness);cam.updateMatrixWorld();weather.update(dt);w.update(dt,cam);e.draw(dt);return}
     if(walker){
       const ox=walker.pos.x,oz=walker.pos.z
       walker.update(dt,campaign?.paused?pausedKeys:keys,a,b);campaign?.update(dt,a);

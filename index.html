@@ -32,7 +32,7 @@
           <label>Experience
             <select id="mode"><option value="city" selected>Urban free roam · Pokhara</option><option value="story">Story mode</option><option value="walk">Free walking</option><option value="fly">Free-camera landscape</option></select>
           </label>
-          <label>Free-camera lens
+          <label>Landscape camera lens
             <select id="lens"><option value="cinema">35 mm cinematic</option><option value="landscape">24 mm landscape</option><option value="portrait">85 mm portrait · f/1.8</option></select>
           </label>
           <label>Atmosphere
@@ -40,7 +40,7 @@
           </label>
           <button id="begin" class="start" type="submit">Begin the journey</button>
           <button id="restart-story" type="button" hidden>Restart story</button>
-          <p class="small">Explore Pokhara in a vehicle or on foot, or play the five-chapter delivery campaign.</p>
+          <p class="small">Explore Pokhara by car or on foot. Cycle camera with C, weather with M and hide the HUD with H.</p>
         </form>
       </section>
     </main>
@@ -52,7 +52,7 @@
     </section>
     <div id="hud" hidden>
       <div class="hudbox"><strong id="destination"></strong><small id="desktop-hint" class="desktop-hint">WASD move · Q/E altitude · Shift boost · drag to look</small><small id="mode-label">World preview</small><div id="walk-objective" hidden style="margin-top:10px;max-width:240px"><span id="route-thread" hidden></span><strong id="objective"></strong><small id="distance"></small><small id="journal"></small></div></div>
-      <div style="display:flex;gap:6px;pointer-events:auto"><button id="weather-cycle" class="hudbox">Weather</button><button id="sound-toggle" class="hudbox">Sound on</button><button id="back">Menu</button></div>
+      <div id="hud-actions"><button id="camera-cycle" class="hudbox" hidden>35 mm chase</button><button id="light-cycle" class="hudbox" hidden>Morning</button><button id="clean-view" class="hudbox">Hide HUD</button><button id="weather-cycle" class="hudbox">Weather</button><button id="sound-toggle" class="hudbox">Sound on</button><button id="back">Menu</button></div>
     </div>
     <section id="city-hud" hidden><div class="city-map-shell"><canvas id="city-map" width="220" height="220" aria-label="Local road map"></canvas><div id="city-street"></div></div><div class="city-driving"><span id="city-speed">0 km/h</span><small id="city-status"></small><button id="city-action">Exit car [F]</button></div></section>
     <div id="navigation"><span id="compass" hidden aria-label="Direction to recipient">▲</span><button id="interact" hidden>Deliver letter [E]</button></div>

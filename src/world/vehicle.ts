@@ -38,7 +38,7 @@ export class Vehicle {
   private paint:THREE.MeshPhysicalMaterial
   constructor(color:number,detail=true){
     this.group.name='Original compact hatchback';this.group.add(this.chassis)
-    this.paint=patch(new THREE.MeshPhysicalMaterial({color,metalness:.52,roughness:.29,clearcoat:.9,clearcoatRoughness:.15,side:THREE.DoubleSide}),{surface:'roughnessFactor=mix(.27,.17,uWetness);'})
+    this.paint=patch(new THREE.MeshPhysicalMaterial({color,metalness:.52,roughness:.29,clearcoat:.9,clearcoatRoughness:.15,side:THREE.DoubleSide}),{surface:`float dust=texture(uNoise,vW.xz*5.7+vW.y*2.).r;float spray=smoothstep(.57,.77,dust)*.4;float micro=texture(uNoise,vW.xz*61.+vW.y*10.).g;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.15,.12,.09),spray*.14);roughnessFactor=clamp(mix(.30,.17,uWetness)+spray*.4+(micro-.5)*.08,.11,.8);`})
     for(const [geo,mat] of [[BODY,this.paint],[CABIN,glass],[ROOF,this.paint]] as const){
       const m=new THREE.Mesh(geo,mat);m.castShadow=true;m.receiveShadow=true;this.chassis.add(m)
     }

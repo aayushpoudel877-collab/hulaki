@@ -156,7 +156,7 @@ void main() {
 }`
 
 const FINAL = /* glsl */ `
-uniform sampler2D uT, uBloom, uEye, uFocus; uniform vec3 uSlope, uPower, uOffset, uFade; uniform vec2 uPx; uniform float uExp, uSat, uB, uVig, uTime, uFadeK, uSharp, uAsp, uWarp, uCine, uFocusK, uGrey, uGrain, uACES;
+uniform sampler2D uT, uBloom, uEye, uFocus; uniform vec3 uSlope, uPower, uOffset, uFade; uniform vec2 uPx; uniform float uExp, uSat, uB, uVig, uTime, uFadeK, uSharp, uAsp, uWarp, uCine, uFocusK, uGrey, uGrain, uACES, uMotion, uOptics;
 vec3 agx(vec3 v) {
   v = mat3(.842479062253094, .0423282422610123, .0423756549057051, .0784335999999992, .878468636469772, .0784336, .0792237451477643, .0791661274605434, .879142973793104) * v;
   v = clamp((log2(max(v, 1e-10)) + 12.47393) / 16.5, 0., 1.);
@@ -178,6 +178,10 @@ void main() {
   vec2 uv = vUv, q = uv - .5;
   if (uWarp > 0.) uv = .5 + q * (1. - uWarp * .02 * dot(q, q));
   vec3 c = texture(uT, uv).rgb;
+  // An opt-in lens model. Edge-only colour fringing and very short radial
+  // exposure; deliberately leave the centre sharp for actual gameplay.
+  if(uMotion>0.){vec2 d=q*uMotion*(.3+dot(q,q));c=c*.6+(texture(uT,uv-d).rgb+texture(uT,uv+d).rgb)*.2;}
+  if(uOptics>0.){vec2 d=q*dot(q,q)*.0018*uOptics; c.r=mix(c.r,texture(uT,uv+d).r,.65);c.b=mix(c.b,texture(uT,uv-d).b,.65);}
   if (uFocusK > 0.) { vec4 f = texture(uFocus, uv); c = mix(c, f.rgb, f.a * uFocusK); }
   vec3 n = texture(uT, uv + vec2(0., uPx.y)).rgb, s = texture(uT, uv - vec2(0., uPx.y)).rgb, e = texture(uT, uv + vec2(uPx.x, 0.)).rgb, w = texture(uT, uv - vec2(uPx.x, 0.)).rgb;
   vec3 lo = min(c, min(min(n, s), min(e, w))), hi = max(c, max(max(n, s), max(e, w)));
@@ -190,6 +194,7 @@ void main() {
   c = mix(c, vec3(dot(c, vec3(.3, .6, .1))), uGrey);
   float g = fract(sin(dot(gl_FragCoord.xy + fract(uTime) * 91.7, vec2(12.9898, 78.233))) * 43758.5453) - .5;
   c += g * uGrain * (.55 + .65 * (1. - dot(c, vec3(.333))));
+  if(uOptics>0.){float spot=exp(-dot(q-vec2(.37,.29),q-vec2(.37,.29))*1600.)+exp(-dot(q+vec2(.38,.32),q+vec2(.38,.32))*2400.);c=mix(c,c*.87,spot*.14*uOptics);}
   c = mix(c, uFade, uFadeK);
   if (uCine > 0. && abs(q.y) > .5 - uCine) c = vec3(0.);
   gl_FragColor = vec4(c, 1.);
@@ -254,6 +259,8 @@ export class Post {
   sharpness = .25
   warp = .08
   aces = false
+  motion = 0
+  optics = 0
   aoK = 0.9
   cheap = false
   private reset = 1
@@ -275,7 +282,7 @@ export class Post {
       focus: new Pass(FOCUS, { ...v, uT: t(), uPx: px(), uLens: {value:new THREE.Vector4()} }, d),
       final: new Pass(FINAL, {
         uT: t(), uBloom: t(), uEye: t(), uFocus: t(), uSlope: { value: new THREE.Vector3() }, uPower: { value: new THREE.Vector3() }, uOffset: { value: new THREE.Vector3() }, uFade: { value: this.fadeCol },
-        uPx: px(), uExp: f(), uSat: f(), uB: f(), uVig: f(), uTime: U.uTime, uFadeK: f(), uSharp: f(0.22), uAsp: f(), uWarp: f(), uCine: f(), uFocusK: f(), uGrey: f(), uGrain: f(.009), uACES: f(),
+        uPx: px(), uExp: f(), uSat: f(), uB: f(), uVig: f(), uTime: U.uTime, uFadeK: f(), uSharp: f(0.22), uAsp: f(), uWarp: f(), uCine: f(), uFocusK: f(), uGrey: f(), uGrain: f(.009), uACES: f(), uMotion: f(), uOptics: f(),
       }),
     }
   }
@@ -352,7 +359,7 @@ export class Post {
 
     const f = p.final.u
     if (this.focus > 0) { const o = p.focus.u; o.uT.value = b.texture; o.uPx.value.set(1 / this.W, 1 / this.H); o.uLens.value.set(this.focalMm,this.aperture,this.focusAt,this.H/Math.max(1,cam.getFilmHeight())); p.focus.render(r, this.soft); f.uFocus.value = this.soft.texture }
-    f.uFocusK.value = this.focus; f.uSharp.value=this.sharpness; f.uWarp.value=this.warp; f.uGrain.value=this.grain; f.uACES.value=+this.aces
+    f.uFocusK.value = this.focus; f.uSharp.value=this.sharpness; f.uWarp.value=this.warp; f.uGrain.value=this.grain; f.uACES.value=+this.aces; f.uMotion.value=this.motion; f.uOptics.value=this.optics
     f.uT.value = b.texture; f.uBloom.value = src.texture; f.uEye.value = e1.texture
     f.uSlope.value.set(...g.slope); f.uPower.value.set(...g.power); f.uOffset.value.set(...g.offset)
     f.uPx.value.set(1 / this.W, 1 / this.H); f.uExp.value = g.exposure; f.uSat.value = g.sat; f.uB.value = g.bloom; f.uVig.value = g.vignette
