@@ -21,7 +21,7 @@ function squareRoof(b:MeshBuilder,base:number,r:number,height:number){
   const rings=[{y:0,r:r},{y:height*.13,r:r*.86},{y:height*.62,r:r*.44},{y:height,r:r*.13}]
   const pos:number[]=[],idx:number[]=[]
   for(const row of rings)for(const [x,z] of [[-1,-1],[1,-1],[1,1],[-1,1]])pos.push(x*row.r,base+row.y,z*row.r)
-  for(let k=0;k<rings.length-1;k++)for(let i=0;i<4;i++){const a=k*4+i,c=k*4+(i+1)%4;idx.push(a,c,a+4,c,c+4,a+4)}
+  for(let k=0;k<rings.length-1;k++)for(let i=0;i<4;i++){const a=k*4+i,c=k*4+(i+1)%4;idx.push(a,a+4,c,c,a+4,c+4)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(pos.length/3*2),2))
   b.part(g,tile,0,0,0)
   for(let i=0;i<4;i++){
