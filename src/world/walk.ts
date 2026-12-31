@@ -5,7 +5,8 @@ import type { RegionId } from './places'
 import { pbr } from '../gfx/shared'
 
 // Actual mapped trail and street locations, independent of reference games.
-export const WALKS:Record<RegionId,{start:[number,number];goal:[number,number];label:string;note:string}>={
+export type Route={start:[number,number];goal:[number,number];label:string;note:string}
+export const WALKS:Record<RegionId,Route>={
   phewa:{start:[215.8,-2607.9],goal:[227.4,-2581],label:'Follow the Sarangkot trail',note:'Nisha checks the first letter before continuing toward Pokhara.'},
   bhaktapur:{start:[65.2,51.8],goal:[97.1,44.4],label:'Walk through the old town',note:'The old town is the next stop on her delivery route.'},
   kagbeni:{start:[522.6,-845.4],goal:[550.3,-848.8],label:'Follow the village path',note:'Nisha takes a moment to orient herself in Mustang.'},
@@ -29,8 +30,8 @@ export class Walk {
   private distance=document.getElementById('distance')
   private note=document.getElementById('journal')
 
-  constructor(private w:World, readonly person:Person, private cam:THREE.PerspectiveCamera) {
-    const def=WALKS[w.id], [x,z]=def.start, [gx,gz]=def.goal
+  constructor(private w:World, readonly person:Person, private cam:THREE.PerspectiveCamera,route?:Route) {
+    const def=route??WALKS[w.id], [x,z]=def.start, [gx,gz]=def.goal
     this.pos.set(x,w.ground.height(x,z)+.015,z)
     this.dest=new THREE.Vector3(gx,w.ground.height(gx,gz),gz)
     person.group.position.copy(this.pos)
@@ -45,7 +46,7 @@ export class Walk {
     cap.position.y=1.02;cap.castShadow=true
     this.marker.add(post,cap);w.group.add(this.marker)
     if(this.objective)this.objective.textContent=def.label
-    if(this.note)this.note.textContent='Nisha · route preview'
+    if(this.note)this.note.textContent=def.note
   }
 
   get startYaw(){return Math.atan2(this.dest.x-this.pos.x,-(this.dest.z-this.pos.z))}
@@ -100,8 +101,8 @@ export class Walk {
     // Orbit around chest height with restrained follow damping and terrain clearance.
     const angle=THREE.MathUtils.clamp(pitch,-.65,.55)
     this.target.copy(this.pos).add(new THREE.Vector3(0,1.12,0))
-    this.camPos.copy(this.target).addScaledVector(this.forward,-3.15*Math.cos(angle))
-    this.camPos.y+=1.12-3.15*Math.sin(angle)
+    this.camPos.copy(this.target).addScaledVector(this.forward,-3.9*Math.cos(angle)).addScaledVector(this.right,.43)
+    this.camPos.y+=1.06-3.9*Math.sin(angle)
     this.camPos.y=Math.max(this.camPos.y,this.w.ground.height(this.camPos.x,this.camPos.z)+.55)
     if(!this.initialized){this.cam.position.copy(this.camPos);this.initialized=true}
     else this.cam.position.lerp(this.camPos,1-Math.exp(-dt*12))
@@ -112,8 +113,10 @@ export class Walk {
     if(!this.reached && remaining<3.5){
       this.reached=true
       if(this.objective)this.objective.textContent='Checkpoint reached'
-      if(this.note)this.note.textContent=WALKS[this.w.id].note
+      if(this.note)this.note.textContent=routeNote(this.w.id)
       if(this.distance)this.distance.textContent='Continue exploring'
     }
   }
 }
+
+function routeNote(id:RegionId){return WALKS[id].note}
