@@ -4,6 +4,7 @@ import { Roads,Streets,isDriveRoad,type Road } from './streets'
 import { Vehicle } from './vehicle'
 import { Person } from './person'
 import { pbr } from '../gfx/shared'
+import { REAL_PLACES, satelliteDraw } from './real-map'
 
 const COLORS=[0xe0e0d5,0x536372,0x853e36,0xcac3a1,0x424b51,0x8e9191,0x365948]
 function angleDifference(a:number,b:number){return Math.atan2(Math.sin(a-b),Math.cos(a-b))}
@@ -49,11 +50,17 @@ export class City {
   private street=document.getElementById('city-street')!
   private status=document.getElementById('city-status')!
   private mapTimer=0
+  private satellite:HTMLImageElement|null=null
+  private waypoint=-1
+  private atlas=document.getElementById('city-atlas')!
+  private atlasCanvas=document.getElementById('atlas-map') as HTMLCanvasElement
+  private poi=document.getElementById('atlas-destination') as HTMLSelectElement
+  private routeStatus=document.getElementById('route-status')!
 
   private constructor(private w:World,avatar:Person){
     this.avatar=avatar
     this.roads=new Roads(w);this.streets=new Streets(w,this.roads)
-    const spawn=w.id==='bhaktapur'?[87.8,47.5]:[1216.3,500]
+    const spawn=w.id==='bhaktapur'?[87.8,47.5]:[1191.4,695.3]
     const near=this.roads.nearest(spawn[0],spawn[1])
     const dx=near.dz>0?-near.dx:near.dx,dz=near.dz>0?-near.dz:near.dz
     this.heading=Math.atan2(dx,dz)
@@ -65,6 +72,14 @@ export class City {
     this.spawnTraffic(x,z)
     this.decorate(x,z)
     this.prompt.onclick=()=>this.toggle()
+    const atlasButton=document.getElementById('atlas-toggle')!
+    if(w.id==='phewa'){
+      atlasButton.hidden=false;atlasButton.onclick=()=>this.toggleAtlas();document.getElementById('atlas-close')!.onclick=()=>this.toggleAtlas(false)
+      for(const [i,p] of REAL_PLACES.entries()){const o=document.createElement('option');o.value=String(i);o.textContent=p.name;this.poi.append(o)}
+      this.poi.onchange=()=>{this.waypoint=Number(this.poi.value);this.drawAtlas()}
+      this.atlasCanvas.onclick=ev=>{const r=this.atlasCanvas.getBoundingClientRect(),near=this.w.data.meta.near,x=((ev.clientX-r.left)/r.width-.5)*near,z=((ev.clientY-r.top)/r.height-.5)*near;let best=-1,dist=240;REAL_PLACES.forEach((p,i)=>{const d=Math.hypot(x-p.x,z-p.z);if(d<dist){dist=d;best=i}});if(best>=0){this.waypoint=best;this.poi.value=String(best);this.drawAtlas()}}
+      window.addEventListener('keydown',e=>{if(e.code==='KeyTab'&&!e.repeat){e.preventDefault();this.toggleAtlas()}})
+    }
     this.cameraButton.hidden=false;this.cameraButton.textContent=this.viewNames[0];this.cameraButton.onclick=()=>this.cycleCamera()
     window.addEventListener('keydown',e=>{if(e.code==='KeyC'&&!e.repeat)this.cycleCamera()})
     window.addEventListener('keydown',e=>{if(e.code==='KeyF'&&!e.repeat)this.toggle()})
@@ -73,6 +88,7 @@ export class City {
   static async create(w:World,base:string){
     const c=new City(w,await Person.load(base))
     await c.streets.loadTextures(base)
+    if(w.id==='phewa'){const img=new Image();img.src=base+'data/phewa/near.webp';img.onload=()=>{c.satellite=img;c.drawAtlas()}}
     const candidates=c.traffic.map(t=>t.route).filter(p=>p.length>35)
     const types=w.e.quality==='high'?['bikash','thuli','rabin']:['bikash','thuli']
     await Promise.all(types.map(async(name,i)=>{
@@ -85,7 +101,7 @@ export class City {
     return c
   }
   private spawnTraffic(x:number,z:number){
-    const candidates=this.w.data.roads.filter(r=>isDriveRoad(r)&&r.w>=5&&r.p.some((v,i)=>i%2===0&&Math.hypot(v-x,r.p[i+1]-z)<145)).map(path).filter(r=>r.length>30)
+    const candidates=this.w.data.roads.filter(r=>isDriveRoad(r)&&r.w>=5&&r.p.some((v,i)=>i%2===0&&Math.hypot(v-x,r.p[i+1]-z)<310)).map(path).filter(r=>r.length>30)
     const count=this.w.e.quality==='low'?7:12
     for(let i=0;i<Math.min(count,candidates.length);i++){
       const route=candidates[i],dir=i%2?-1:1
@@ -101,7 +117,7 @@ export class City {
   private decorate(x:number,z:number){
     // Fictional local storefront signage, composed against actual shutter kit positions.
     const group=new THREE.Group();group.name='Lakeside street furniture'
-    const signs=[['HULAKI POST','Parcel & courier', '#244c64'],['LAKESIDE TEA','चिया पसल','#5b3429'],['POKHARA MART','Daily essentials','#3e6257'],['HIMAL CAFE','Fresh coffee','#645239']]
+    const signs=[['चिया पसल','Tea & snacks', '#244c64'],['खाजा घर','Local food','#5b3429'],['किराना पसल','Daily essentials','#3e6257'],['खुला छ','Open','#645239']]
     const mats=signs.map(([title,sub,bg])=>{
       const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;const c=canvas.getContext('2d')!
       c.fillStyle=bg;c.fillRect(0,0,512,128);c.strokeStyle='#d1c9af';c.lineWidth=5;c.strokeRect(5,5,502,118)
@@ -156,6 +172,7 @@ export class City {
   }
   update(dt:number,keys:Set<string>,cam:THREE.PerspectiveCamera,orbit:number,pitch:number){
     const g=this.w.ground
+    if(!this.atlas.hidden)keys=new Set<string>()
     if(this.driving){
       const throttle=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'))
       const turn=Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'))
@@ -229,14 +246,28 @@ export class City {
     this.prompt.hidden=!this.driving&&Math.hypot(this.foot.x-this.pos.x,this.foot.z-this.pos.z)>3.5
     this.prompt.textContent=this.driving?'Exit car [F]':'Enter car [F]'
     const near=this.roads.nearest(focus.x,focus.z,0);this.street.textContent=near.segment?.road.n||'Lakeside streets'
-    this.mapTimer+=dt;if(this.mapTimer>.12){this.mapTimer=0;this.drawMap(focus, a)}
+    this.mapTimer+=dt;if(this.mapTimer>.12){this.mapTimer=0;this.drawMap(focus, a);if(!this.atlas.hidden)this.drawAtlas()}
+    const target=REAL_PLACES[this.waypoint];this.routeStatus.textContent=target?target.name+' · '+Math.round(Math.hypot(focus.x-target.x,focus.z-target.z))+' m straight-line':''
+  }
+  private toggleAtlas(open=this.atlas.hidden){this.atlas.hidden=!open;if(open)this.drawAtlas()}
+  private drawAtlas(){
+    const c=this.atlasCanvas.getContext('2d')!,W=this.atlasCanvas.width,H=this.atlasCanvas.height,S=this.w.data.meta.near
+    c.fillStyle='#18312c';c.fillRect(0,0,W,H);c.save();c.translate(W/2,H/2);c.scale(W/S,H/S);satelliteDraw(c,this.satellite,S);c.fillStyle='#14222130';c.fillRect(-S/2,-S/2,S,S)
+    c.strokeStyle='#d4c0a6a0';c.lineCap='round';c.lineWidth=10
+    for(const r of this.roads.segments){if(r.w<7)continue;c.beginPath();c.moveTo(r.ax,r.az);c.lineTo(r.bx,r.bz);c.stroke()}
+    c.restore();const px=(x:number)=>W*(x/S+.5),py=(z:number)=>H*(z/S+.5)
+    c.font='12px system-ui';c.textBaseline='middle';c.lineWidth=3
+    REAL_PLACES.forEach((p,i)=>{const x=px(p.x),y=py(p.z);c.fillStyle=i===this.waypoint?'#ffd36e':'#f5ead0';c.beginPath();c.arc(x,y,i===this.waypoint?5:3.5,0,Math.PI*2);c.fill();c.strokeStyle='#18211c';c.strokeText(p.name,x+7,y-7);c.fillText(p.name,x+7,y-7)})
+    const pos=this.driving?this.pos:this.foot;c.fillStyle='#48d6ff';c.beginPath();c.arc(px(pos.x),py(pos.z),5,0,Math.PI*2);c.fill()
   }
   private drawMap(focus:THREE.Vector3,a:number){
     const c=this.map.getContext('2d')!;const W=this.map.width,H=this.map.height,scale=.98
     c.clearRect(0,0,W,H);c.save();c.beginPath();c.arc(W/2,H/2,W/2-1,0,Math.PI*2);c.clip();c.fillStyle='#263631';c.fillRect(0,0,W,H)
-    c.translate(W/2,H/2);c.rotate(Math.PI-a);c.scale(scale,scale);c.translate(-focus.x,-focus.z)
+    c.translate(W/2,H/2);c.rotate(Math.PI+a);c.scale(scale,scale);c.translate(-focus.x,-focus.z)
+    satelliteDraw(c,this.satellite,this.w.data.meta.near);c.fillStyle='#10171933';c.fillRect(focus.x-150,focus.z-150,300,300);
     c.lineCap='round';c.strokeStyle='#9fa79c'
     for(const s of this.roads.segments){if(Math.hypot(s.ax-focus.x,s.az-focus.z)>150)continue;c.lineWidth=Math.max(1.4,s.w*.58);c.beginPath();c.moveTo(s.ax,s.az);c.lineTo(s.bx,s.bz);c.stroke()}
+    const target=REAL_PLACES[this.waypoint];if(target){c.fillStyle='#ffd06a';c.beginPath();c.arc(target.x,target.z,5,0,Math.PI*2);c.fill();c.strokeStyle='#ffd06a';c.setLineDash([4,4]);c.lineWidth=1.4;c.beginPath();c.moveTo(focus.x,focus.z);c.lineTo(target.x,target.z);c.stroke();c.setLineDash([])}
     c.fillStyle='#dfcbaa';for(const t of this.traffic){const p=t.vehicle.group.position;c.fillRect(p.x-1.6,p.z-1.6,3.2,3.2)}
     c.restore();c.fillStyle='#f5f1df';c.beginPath();c.moveTo(W/2,H/2-9);c.lineTo(W/2-5,H/2+6);c.lineTo(W/2+5,H/2+6);c.closePath();c.fill()
   }

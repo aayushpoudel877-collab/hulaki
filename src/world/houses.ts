@@ -46,7 +46,7 @@ export function houseMaterial(tex: TextureSet) {
           if (style == 2) { // raw concrete frame with brick between
             float col = max(1. - smoothstep(.055, .065 + w.x, min(f.x, 1. - f.x) * 1.), 1. - smoothstep(.09, .1 + w.y, 1. - f.y));
             vec3 cc = vec3(.30, .28, .255) * (.7 + .6 * spot); c = mix(c, cc, col); dn *= 1. - col; }
-          if (style == 0) { float b = 1. - smoothstep(.06, .07 + w.y, 1. - f.y); c = mix(c, tint * .55 + .12, b * .75); }
+          if (style == 0) { float b=1.-smoothstep(.048,.065+w.y,1.-f.y); float pilaster=1.-smoothstep(.035,.078+w.x,min(f.x,1.-f.x));float plinth=1.-smoothstep(.09,.14,hgt); c=mix(c,tint*.51+.075,max(b*.72,pilaster*.32));c=mix(c,c*.45,plinth*.72); }
           if (style == 1) { float b = 1. - smoothstep(.05, .055 + w.y, abs(f.y - .97)); c = mix(c, vec3(.05, .026, .014), b * step(cell.y + 1.5, floors)); }
           vec3 W = uWin[style]; vec2 p = f - vec2(.5, W.z + W.y * .5), h = vec2(W.x, W.y) * .5, px = vec2(.055 / bay, .055 / fh);
           float id = h1(vec3(cell + seed * 3.7, seed)), id2 = h1(vec3(cell.yx + 11., seed + 4.)); bool shop = vSize.z > .5 && cell.y < .5;

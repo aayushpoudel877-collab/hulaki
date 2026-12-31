@@ -23,7 +23,7 @@ const layer = (n: string) => WALLS.indexOf(n)
 /** What a face is: 0 wall with windows, 1 flat roof, 2 tiled or tin roof, 3 plain wall, 4 timber. */
 const FACE = { wall: 0, flat: 1, pitched: 2, plain: 3, timber: 4 }
 
-const PAINT = ['#e9dfc7', '#d8c39d', '#e6b9a1', '#c9d6cf', '#a9c2cf', '#e8d9a8', '#dcdad2', '#cf9d86', '#b6c9a9', '#e7e2d6', '#d6b1b0', '#9fb3bb']
+const PAINT = ['#dbd4bf','#bcb3a0','#c5a18d','#a8b3a7','#a0adb1','#c8b885','#c6c2b8','#b78570','#829379','#d0c9b6','#a98c8e','#7b929b','#96918a','#898477','#beaf98']
 const BRICK = ['#a65a42', '#97503c', '#b0654b', '#8d4a38', '#a96a50']
 const MUD = ['#cbb394', '#d9cbb2', '#b99e7c', '#e4dccb', '#c7ab86', '#a98d6d']
 const STONE = ['#a39a8c', '#8e867b', '#b1a797', '#97907f']
@@ -127,12 +127,15 @@ export function buildTown(P: Place, osm: Osm, ground: Ground): Town {
       if (r() < (old ? 0.72 : 0.12) && square && A < 190) { style = 'newar'; floors = levels || (A < 18 ? 2 : r() < 0.55 ? 3 : 4); tint = pick(BRICK); roof = 'tile'; over = 0.75; pitch = 0.52 } else { style = r() < 0.62 ? 'infill' : 'concrete'; floors = levels || (A < 25 ? 2 : [2, 3, 3, 4, 4, 5][Math.floor(r() * 6)]); tint = style === 'infill' ? pick(BRICK) : pick(PAINT) }
     } else if (P.town === 'mustang') { style = 'mud'; floors = levels || (A < 40 ? 1 : r() < 0.75 ? 2 : 3); tint = pick(MUD) } else if (P.town === 'langtang') { style = 'stone'; floors = levels || 1; tint = pick(STONE); if (square) { roof = 'tin'; pitch = 0.36; over = 0.5 } } else { style = 'stone'; floors = levels || (A > 150 ? 2 : 1); tint = pick(STONE); if (square) { roof = 'tin'; pitch = 0.3; over = 0.35 } }
 
-    const st = STYLES[style], F = st.floor, y0 = lerp(lo, hi, 0.55), top = y0 + floors * F
+    // Prefer measured OSM height/level tags over inferred storeys.
+    const measured=parseFloat(w.t.height??'');if(Number.isFinite(measured)&&measured>=2&&measured<85&&!levels)floors=Math.max(1,Math.round(measured/STYLES[style].floor))
+    const st = STYLES[style], F = Number.isFinite(measured)&&measured>=2&&measured<85?measured/floors:st.floor, y0 = lerp(lo, hi, 0.55), top = y0 + floors * F
     const g = geos[Math.min(K - 1, Math.floor((cz / S + 0.5) * K)) * K + Math.min(K - 1, Math.floor((cx / S + 0.5) * K))]
     const lit = Math.floor(r() * 255), wallLayer = layer(style === 'newar' || style === 'infill' ? 'brick' : style === 'stone' ? (P.town === 'khumbu' ? 'stone' : 'stacked') : st.wall)
     const col = rgb(tint, 0.92 + r() * 0.12)
     const parapet = roof === 'flat' ? (style === 'mud' ? 0.35 : 0.85) : 0
-    const shop = (style === 'concrete' || style === 'infill') && r() < (P.town === 'pokhara' ? (cx > 500 ? 0.45 : 0.08) : 0.3)
+    const commercial=!!w.t.shop||['hotel','guest_house','hostel'].includes(w.t.tourism)||['restaurant','cafe','bank','pharmacy','fast_food','marketplace'].includes(w.t.amenity)||['commercial','retail','hotel'].includes(w.t.building)
+    const shop = (style === 'concrete' || style === 'infill') && (commercial||r() < (P.town === 'pokhara' ? (cx > 500 ? 0.50 : 0.08) : 0.3))
 
     // ---- walls
     let longest = 0, front = -1
@@ -150,6 +153,10 @@ export function buildTown(P: Place, osm: Osm, ground: Ground): Town {
       if (parapet) { g.face = [st.id, seed & 255, wallLayer, FACE.plain]; g.colour = [...col, 0]; g.bay = [80, 100, 0, floors]; g.wall(ax, az, bx, bz, top, top + parapet, L / 2, 0, parapet / 2); g.wall(bx, bz, ax, az, top, top + parapet, L / 2, 0, parapet / 2) }
       if (open && L > longest) { longest = L; front = i }
       if (fine && open && bays) {
+        if(P.town==='pokhara'&&(style==='concrete'||style==='infill')&&floors>1&&L>3&&hash2(seed,i)<.62){
+          const r0=hash2(seed+23,i),span=Math.min(L*.76,6.2),px=mx,pz=mz,turn=Math.atan2(nx,nz)
+          for(let f=1;f<floors;f++)if(hash2(seed+f*13,i)<.78)kit('balcony',px,y0+f*F,pz,turn,span,1,.7+r0*.5,hash2(seed+f,i))
+        }
         const turn = Math.atan2(nx, nz), bw = L / bays, name = style === 'newar' ? 'winNewar' : style === 'mud' ? 'winMud' : style === 'stone' ? 'winStone' : 'winPlain'
         for (let f = shop ? 1 : 0; f < floors; f++) for (let c = 0; c < bays; c++) {
           if (f === 0 && c === Math.floor(bays / 2)) continue
@@ -162,6 +169,7 @@ export function buildTown(P: Place, osm: Osm, ground: Ground): Town {
     // ---- a door on the longest free side, and shutters for shops
     if (front >= 0) {
       const i = front, j = (i + 1) % n, ax = p[i * 2], az = p[i * 2 + 1], bx = p[j * 2], bz = p[j * 2 + 1], L = Math.hypot(bx - ax, bz - az), nx = (bz - az) / L, nz = -(bx - ax) / L, bays = Math.max(1, Math.round(L / st.bay)), turn = Math.atan2(nx, nz)
+      if(shop&&fine&&L>2.8&&P.town==='pokhara')kit('awning',(ax+bx)/2,y0+2.6,(az+bz)/2,turn,Math.min(L*.85,8),1,.8+r()*.4,r())
       if (shop) for (let c = 0; c < bays; c++) { const t = 1 - (c + 0.5) / bays; kit('shutter', lerp(ax, bx, t), y0, lerp(az, bz, t), turn, (L / bays) * 0.86, 2.35, 1, r()) } else { const t = 1 - (Math.floor(bays / 2) + 0.5) / bays; kit(style === 'newar' ? 'doorNewar' : 'door', lerp(ax, bx, t), y0, lerp(az, bz, t), turn, Math.min(1.05, (L / bays) * 0.7), Math.min(2, F * 0.84), 1, r()) }
     }
 

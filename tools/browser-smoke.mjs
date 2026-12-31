@@ -35,6 +35,7 @@ try {
     await urban.keyboard.press('c');await urban.waitForFunction(()=>window.city.cameraMode===0,{}, {timeout:30000})
     await urban.keyboard.press('h');await urban.waitForFunction(()=>document.body.classList.contains('clean-view'))
     await urban.keyboard.press('h')
+    await urban.locator('#atlas-toggle').click();await urban.locator('#city-atlas').waitFor({state:'visible'});await urban.locator('#atlas-destination').selectOption('1');await urban.locator('#atlas-close').click();await urban.waitForFunction(()=>document.getElementById('route-status').textContent.includes('Hallan Chowk'),{}, {timeout:30000})
     const start=await urban.evaluate(()=>window.city.pos.toArray())
     await urban.keyboard.down('w')
     try{await urban.waitForFunction(start=>Math.hypot(window.city.pos.x-start[0],window.city.pos.z-start[2])>.35,start,{timeout:90000})}finally{await urban.keyboard.up('w')}
@@ -45,7 +46,7 @@ try {
     await urban.screenshot({path:out+'/city-on-foot.png',timeout:90000})
     await urban.keyboard.press('f')
     await urban.waitForFunction(()=>window.city.driving===true,{},{timeout:30000})
-    report.push({region:'city',traffic:await urban.evaluate(()=>window.city.traffic.length),movement:true,enterExit:true,cameras:true,captureHud:true,errors:urbanErrors})
+    report.push({region:'city',traffic:await urban.evaluate(()=>window.city.traffic.length),movement:true,enterExit:true,cameras:true,captureHud:true,satelliteAtlas:true,errors:urbanErrors})
   }catch(error){report.push({region:'city',failure:String(error),errors:urbanErrors});await urban.screenshot({path:out+'/city-failure.png',timeout:15000}).catch(()=>{})}
   finally{await urban.close()}
   for(const region of ['phewa','bhaktapur','kagbeni','langtang','khumbu']) {
