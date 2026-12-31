@@ -1,55 +1,35 @@
-# Handoff: Hulaki
+# Hulaki — development handoff
 
-A five-chapter 3D story game set in real Nepal, for the browser. Written 30 December 2026.
-Work is paused. It is not playable yet and not on Vercel.
+Updated 31 December 2026. The original five-chapter game is now a compact browser-delivery campaign and public hosted preview. Source integration is on the development branch; the existing main branch has not been overwritten.
 
-Read next: [notes.md](specs/001-hulaki-game/notes.md) has the design, data formats, real coordinates, known problems and the full story script. [spec.md](specs/001-hulaki-game/spec.md) has the requirements.
+## Play
 
-## Run it
+Hosted preview: https://hulaki-nepal-world.coiledlodge32.chatgpt.site
 
+Development:
 ```
-npm install
+npm ci
+npm run test
+npm run build
 npm run dev
 ```
 
-Open `http://localhost:5199/?fly=phewa&at=226,-2632,3,180,-8&t=2026-10-29T08:30&steady`. This is a free camera (click, then WASD, Shift for speed). Opening the page without `?fly=` shows an empty screen, because there is no title screen yet.
+Choose Story mode (five letter deliveries, local save), Free walking (choose any region), or Free camera (landscape inspection). WASD / arrows walk; Shift jogs; drag orbits; E delivers the letter when close; B rings the postal bell; M changes weather. On touch devices use the on-screen movement and delivery controls.
 
-## State
+## Current implementation
 
-| Part | State |
-|---|---|
-| Map data for all five places | Baked, in `public/data` |
-| 13 characters and 10 movement clips | Baked, not loaded by the game yet |
-| Land, sky, houses, post effects | Working, seen only at Phewa |
-| Water, trees, grass, props, landmarks | Not started in the renderer |
-| Player, boat, glider, chapters, UI, sound | Not started |
-| Tests, CI, README, Vercel | Not started |
-| `plan.md`, `tasks.md` | Not written |
+- Five genuinely mapped Himalayan/Nepal regions, terrain and road/footpath data, house footprints, regional time and weather.
+- Original textured skinned Nisha model, animation, walking, jogging, terrain height and basic environment collision.
+- Five short campaign chapters with the original letters, recipient models in the first four, choices, replies, local resume and end credits narrative. Free walking is independent of campaign progress.
+- Procedural and instanced architecture kit geometry (windows, doors, shutters, roof tanks, firewood, poles, laundry, solar panels); approximate original geometric interpretations of real Nepal landmarks, regional prayer flags, pots, benches, street lighting fixtures, ground cover, trees and stones.
+- Shared PBR lighting, normal maps, weathering, directional shadow mapping, mapped water, particles, bloom, AO, volumetric haze, temporal antialiasing and color grading. WebGL 2, not Unreal Engine 5, Nanite or Lumen. Dynamic resolution adapts to performance.
+- Original synthesized wind, footstep and bell sound effects. No external audio or microphone permissions.
+- GitHub workflows build and test the package, plus regional browser smoke tests. The latest smoke workflow tests real movement in the first region and stages the player near each recipient to test letter UI and local progress; this is not a full human playthrough.
 
-Speed at Phewa: about 21 ms a frame at 1280 x 960 on an integrated Radeon. The type check passed on 26 December.
+## Remaining work
 
-## Where things are
+The compact five-chapter version does not yet implement the original spec's entire mission chain: glider, rowboat, multi-party encounters, flame game, rockfall puzzle, stamina, photo album or realistic vehicles and traffic. Landmark meshes are approximate handmade geometry, not licensed photogrammetry/scan assets. Better animations, curated high-resolution local assets, collision geometry, traffic AI and performance optimization for low-end phones remain. The game is browser-hosted, not approved or published as a YouTube Playable. No third-party ad code is injected.
 
-- `src/core`: engine loop, height lookups, maths
-- `src/gfx`: sky, shared shader code, textures, post effects
-- `src/world`: places, terrain, houses, and the worker that builds the ground
-- `src/dev.ts`: the free camera
-- `tools` and `.github/workflows`: `bake.yml` makes the maps, `cast.yml` makes the people (about 14 minutes)
+Original detailed narrative, coordinates, credits and data formats: [notes.md](specs/001-hulaki-game/notes.md). Original requirements: [spec.md](specs/001-hulaki-game/spec.md).
 
-## Next steps
-
-1. Write `plan.md` and `tasks.md`.
-2. Fix what the first look showed (listed in `notes.md`): grey picture, smooth middle distance, coarse Machhapuchhre, dotted terraces, and the characters' hair, skin, teeth and skirts.
-3. Open the other four places and check them.
-4. Add water, plants, grass, props and landmarks.
-5. Add people, movement, boat and glider, then the five chapters, UI and sound.
-6. Add tests, CI and the README with credits, play through every chapter, and deploy to Vercel.
-
-## Rules
-
-- Keep heavy downloads and baking in GitHub Actions.
-- Use free services only, and only content whose licence allows it, with credit.
-- No AI attribution in commits or pull requests.
-- The repo is private. Ask the owner before making it public.
-- Aim for 30 frames a second or better on integrated graphics at 1080p.
-- `patch` is a reserved word in GLSL ES 3, and a fragment shader can use 16 textures at most.
+Keep heavy baking and tests on GitHub Actions. Use redistributable licensed assets and retain their credits. Never commit tokens or secrets. Public hosting is separate from GitHub repository visibility.
