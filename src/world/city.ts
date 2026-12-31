@@ -64,6 +64,7 @@ export class City {
 
   static async create(w:World,base:string){
     const c=new City(w,await Person.load(base))
+    await c.streets.loadTextures(base)
     const candidates=c.traffic.map(t=>t.route).filter(p=>p.length>35)
     const types=w.e.quality==='high'?['bikash','thuli','rabin']:['bikash','thuli']
     await Promise.all(types.map(async(name,i)=>{
