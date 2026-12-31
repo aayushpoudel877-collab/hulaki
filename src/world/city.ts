@@ -34,7 +34,6 @@ export class City {
   private pedestrians:Ped[]=[]
   speed=0;driving=true
   private heading=0;private steering=0;private camReady=false
-  private viewAngle=0
   private move=new THREE.Vector3()
   private cameraTarget=new THREE.Vector3()
   private cameraPosition=new THREE.Vector3()
@@ -81,8 +80,10 @@ export class City {
     const count=this.w.e.quality==='low'?7:12
     for(let i=0;i<Math.min(count,candidates.length);i++){
       const route=candidates[i],dir=i%2?-1:1
-      let d=route.length*(.15+(i*.187)% .7),s=sample(route,d,dir,Math.min(1.6,route.road.w*.22))
-      if(Math.hypot(s.x-x,s.z-z)<13){d=(d+route.length*.45)%route.length;s=sample(route,d,dir,Math.min(1.6,route.road.w*.22))}
+      let near=0,min=Infinity
+      for(let j=0;j<route.d.length;j++){const d=Math.hypot(route.road.p[j*2]-x,route.road.p[j*2+1]-z);if(d<min){near=j;min=d}}
+      let d=THREE.MathUtils.clamp(route.d[near]+dir*(14+(i%5)*12),3,route.length-3),s=sample(route,d,dir,Math.min(1.6,route.road.w*.22))
+      if(Math.hypot(s.x-x,s.z-z)<13){d=THREE.MathUtils.clamp(d+dir*25,3,route.length-3);s=sample(route,d,dir,Math.min(1.6,route.road.w*.22))}
       const car=new Vehicle(COLORS[i%COLORS.length],false)
       car.pose(s.x,this.w.ground.height(s.x,s.z)+.025,s.z,s.yaw,0,0,0)
       this.w.group.add(car.group);this.traffic.push({vehicle:car,route,d,dir,speed:3.5+(i%4)*.7,yaw:s.yaw})
