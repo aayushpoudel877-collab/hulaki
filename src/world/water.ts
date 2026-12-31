@@ -72,10 +72,13 @@ function waterMaterial(flow: number, tint: THREE.Color) {
         vec2 p = vW.xz - wind*uTime*(.7+uFlow);
         float ripple = max(.035, min(.23,.04+uWind.z*.15+uWind.w*.08));
         vec2 wave = vec2(0.);
-        wave += wind * cos(dot(p,wind)*1.8-uTime*1.3)*.46;
+        float n=texture(uNoise,p*.063+uTime*.006).r;
+        float m=texture(uNoise,p*.105-uTime*.009).g;
+        wave += wind * cos(dot(p,wind)*1.8-uTime*1.3+n*6.283)*.29;
         vec2 crosswind = vec2(-wind.y,wind.x);
-        wave += crosswind*cos(dot(p,crosswind)*2.9+uTime*1.7)*.28;
-        wave += vec2(.64,-.77)*cos(dot(p,vec2(3.7,-4.4))-uTime*2.8)*.26;
+        wave += crosswind*cos(dot(p,crosswind)*2.9+uTime*1.7+m*6.283)*.21;
+        wave += vec2(.64,-.77)*cos(dot(p,vec2(3.7,-4.4))-uTime*2.8+n*4.8)*.19;
+        wave += (texture(uNoise,p*.47+uTime*.021).rg-.5)*.45;
         float fade = 1.-smoothstep(300.,2200.,D);
         vec3 N = normalize(vec3(-wave.x*ripple*fade,1.,-wave.y*ripple*fade));
         vec3 R = reflect(-V,N);
