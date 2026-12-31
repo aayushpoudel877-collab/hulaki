@@ -7,6 +7,7 @@ import { lensName, setLens } from './gfx/cinema'
 import { Weather, weatherName } from './gfx/weather'
 import { Person } from './world/person'
 import { Walk } from './world/walk'
+import { Campaign,CHAPTERS } from './story/campaign'
 
 /** Free camera for looking at the land: ?fly=phewa&at=x,z,up,yaw,pitch&t=2026-10-29T06:20 (Nepal time). */
 export async function fly(q: URLSearchParams, step: (s: string, k: number) => void = () => {}, developer = true) {
@@ -25,30 +26,36 @@ export async function fly(q: URLSearchParams, step: (s: string, k: number) => vo
   const keys = new Set<string>()
   let a = (yaw * Math.PI) / 180, b = (pitch * Math.PI) / 180
   const cam = e.cam
-  const walking=q.get('mode')==='walk'
+  const story=q.get('mode')==='story'
+  const walking=story||q.get('mode')==='walk'
+  let campaign:Campaign|null=null
+  const pausedKeys=new Set<string>()
   let walker:Walk|null=null
   if(walking){
     step('Preparing Nisha',.96)
-    walker=new Walk(w,await Person.load(base),cam)
+    walker=new Walk(w,await Person.load(base),cam,story?CHAPTERS.find(c=>c.id===w.id)?.route:undefined)
     a=walker.startYaw;b=-.10
     document.getElementById('walk-objective')!.hidden=false
     document.getElementById('desktop-hint')!.textContent='WASD walk · Shift jog · drag to orbit'
     document.getElementById('mode-label')!.textContent='Walking preview'
     document.getElementById('flight-controls')!.hidden=true
     document.getElementById('run-control')!.hidden=false
+    if(story){step('Opening the letter',.98);campaign=await Campaign.create(w,walker,base,e.quality,q.has('skipintro'))}
   }
-  const lens=setLens(cam,walking?'landscape':lensName(q.get('lens')))
+  const lens=setLens(cam,walking?'cinema':lensName(q.get('lens')))
   const fov = Number(q.get('fov'))
   if (q.has('fov') && Number.isFinite(fov)) cam.fov=THREE.MathUtils.clamp(fov,12,100)
   e.post.focalMm=lens.mm;e.post.aperture=lens.aperture;e.post.focus=lens.focus;e.post.grain=lens.grain;e.post.warp=lens.warp;e.post.sharpness=lens.sharp
   const f=Number(q.get('focus')??12);e.post.focusAt=walking?4:Number.isFinite(f)?THREE.MathUtils.clamp(f,.8,500):12
   e.post.aces=q.get('grade')==='aces'
+  if(walking){e.post.focus=0;e.post.sharpness=.34;e.post.aoK=1.25;e.post.grain=.004;e.post.grade.exposure=1.13;e.post.grade.sat=1.10}
   e.resize()
   cam.position.set(x, w.ground.height(x, z) + up, z)
-  const weather=new Weather(e,w.terrain,weatherName(q.get('weather'),w.id),w.ground.height(x,z))
+  const climate=q.get('weather')||(story&&w.id==='phewa'?'clear':null)
+  const weather=new Weather(e,w.terrain,weatherName(climate,w.id),walker?.pos.y??w.ground.height(x,z))
   const weatherButton=document.getElementById('weather-cycle')
   const cycleWeather=()=>{const current=weather.cycle();if(weatherButton)weatherButton.textContent='Weather · '+current}
-  if(weatherButton){weatherButton.textContent='Weather · '+weatherName(q.get('weather'),w.id);weatherButton.onclick=cycleWeather}
+  if(weatherButton){weatherButton.textContent='Weather · '+weatherName(climate,w.id);weatherButton.onclick=cycleWeather}
   window.addEventListener('keydown',ev=>{if(ev.code==='KeyM'&&!ev.repeat)cycleWeather()})
   window.addEventListener('keydown', (k) => keys.add(k.code)); window.addEventListener('keyup', (k) => keys.delete(k.code))
   const lookDelta = (dx:number,dy:number) => {a -= dx*.003; b = THREE.MathUtils.clamp(b-dy*.003,-1.48,1.48)}
@@ -79,7 +86,7 @@ export async function fly(q: URLSearchParams, step: (s: string, k: number) => vo
   const dir = new THREE.Vector3(),move = new THREE.Vector3(),right = new THREE.Vector3()
   const one = (dt: number) => {
     if(walker){
-      walker.update(dt,keys,a,b);cam.updateMatrixWorld();weather.update(dt);w.update(dt,cam);e.draw(dt);return
+      walker.update(dt,campaign?.paused?pausedKeys:keys,a,b);campaign?.update(dt,a);cam.updateMatrixWorld();weather.update(dt);w.update(dt,cam);e.draw(dt);return
     }
     // yaw 0 looks north, 90 looks east
     dir.set(Math.sin(a) * Math.cos(b), Math.sin(b), -Math.cos(a) * Math.cos(b))
@@ -105,7 +112,7 @@ export async function fly(q: URLSearchParams, step: (s: string, k: number) => vo
   }
   if(walker) walker.update(0,keys,a,b)
   w.terrain.settleShadows()
-  if (developer) Object.assign(window, { e, w, THREE, load, weather, walker, look(nx: number, nz: number, nup: number, ny: number, np: number, t?: string) {
+  if (developer) Object.assign(window, { e, w, THREE, load, weather, walker, campaign, look(nx: number, nz: number, nup: number, ny: number, np: number, t?: string) {
     cam.position.set(nx, w.ground.height(nx, nz) + nup, nz); a = (ny * Math.PI) / 180; b = (np * Math.PI) / 180
     if (t) e.now = Date.parse(t + ':00+05:45')
     e.post.cut(); e.post.settle = true
