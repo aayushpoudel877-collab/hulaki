@@ -101,12 +101,15 @@ export class Walk {
     // Orbit around chest height with restrained follow damping and terrain clearance.
     const angle=THREE.MathUtils.clamp(pitch,-.65,.55)
     this.target.copy(this.pos).add(new THREE.Vector3(0,1.12,0))
-    this.camPos.copy(this.target).addScaledVector(this.forward,-3.9*Math.cos(angle)).addScaledVector(this.right,.43)
-    this.camPos.y+=1.06-3.9*Math.sin(angle)
+    let back=4.0
+    for(;back>1.3;back-=.45){if(this.w.ground.at(this.pos.x-this.forward.x*back,this.pos.z-this.forward.z*back,3)<.40)break}
+    this.camPos.copy(this.target).addScaledVector(this.forward,-back*Math.cos(angle)).addScaledVector(this.right,.35)
+    this.camPos.y+=.68-back*Math.sin(angle)
     this.camPos.y=Math.max(this.camPos.y,this.w.ground.height(this.camPos.x,this.camPos.z)+.55)
     if(!this.initialized){this.cam.position.copy(this.camPos);this.initialized=true}
     else this.cam.position.lerp(this.camPos,1-Math.exp(-dt*12))
     this.cam.position.y=Math.max(this.cam.position.y,this.w.ground.height(this.cam.position.x,this.cam.position.z)+.4)
+    this.target.addScaledVector(this.forward,2.5);this.target.y+=.24
     this.cam.lookAt(this.target)
     const remaining=this.distanceToGoal
     if(this.distance)this.distance.textContent=this.reached?'Route checkpoint reached':Math.ceil(remaining)+' m · checkpoint'
