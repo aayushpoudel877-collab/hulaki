@@ -1,6 +1,7 @@
 import './ui/preview.css'
 import type { RegionId } from './world/places'
 import type { Quality } from './core/engine'
+import { CHAPTERS, progress as campaignProgress, resetCampaign } from './story/campaign'
 
 const destinations: Record<RegionId, {name:string; at:string; t:string}> = {
   phewa: {name:'Pokhara · Sarangkot',at:'226,-2632,5,180,-8',t:'2026-10-29T08:30'},
@@ -40,8 +41,19 @@ async function launch(q:URLSearchParams, developer=false) {
     retry.hidden = false
   }
 }
+const mode=id<HTMLSelectElement>('mode'),placeSelect=id<HTMLSelectElement>('place'),begin=id<HTMLButtonElement>('begin'),restart=id<HTMLButtonElement>('restart-story')
+function menuState(){
+  const saved=campaignProgress(),story=mode.value==='story'
+  placeSelect.disabled=story
+  if(story)placeSelect.value=CHAPTERS[Math.min(4,saved.completed===5?0:saved.completed)].id
+  begin.textContent=story?(saved.completed>0&&saved.completed<5?'Resume chapter '+(saved.completed+1):'Begin the journey'):'Explore Nepal'
+  restart.hidden=!story||saved.completed===0
+}
+restart.onclick=()=>{if(confirm('Start the story again? Saved progress will be cleared.')){resetCampaign();menuState()}}
+mode.onchange=menuState;menuState()
 id<HTMLFormElement>('launch').onsubmit = event => {
   event.preventDefault()
+  if(mode.value==='story'&&campaignProgress().completed===5)resetCampaign()
   void launch(new URLSearchParams({fly:id<HTMLSelectElement>('place').value,q:id<HTMLSelectElement>('quality').value,lens:id<HTMLSelectElement>('lens').value,weather:id<HTMLSelectElement>('weather').value,mode:id<HTMLSelectElement>('mode').value}))
 }
 const q = new URLSearchParams(location.search)
