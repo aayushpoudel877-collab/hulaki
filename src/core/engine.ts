@@ -6,9 +6,9 @@ import { U } from '../gfx/shared'
 
 export type Quality = 'low' | 'medium' | 'high'
 export const QUALITY = {
-  low: { scale: 0.5, min: 0.4, shadow: 768, reach: 70, land: 1.7, quads: 24, ground: 1024, trees: 0.45, grass: 0, mirror: 0.25, pixels: 1.5e6 },
-  medium: { scale: 0.67, min: 0.5, shadow: 1536, reach: 130, land: 2.5, quads: 32, ground: 2048, trees: 0.8, grass: 0.6, mirror: 0.4, pixels: 2.1e6 },
-  high: { scale: 0.85, min: 0.6, shadow: 2048, reach: 180, land: 3.2, quads: 32, ground: 2048, trees: 1, grass: 1, mirror: 0.5, pixels: 3.7e6 },
+  low: { scale: 0.60, min: 0.45, shadow: 768, reach: 70, land: 1.7, quads: 24, ground: 1024, trees: 0.45, grass: 0, mirror: 0.25, pixels: 1.5e6 },
+  medium: { scale: 0.82, min: 0.57, shadow: 2048, reach: 130, land: 2.5, quads: 32, ground: 2048, trees: 0.8, grass: 0.6, mirror: 0.4, pixels: 2.1e6 },
+  high: { scale: 1, min: 0.70, shadow: 3072, reach: 180, land: 3.2, quads: 32, ground: 2048, trees: 1, grass: 1, mirror: 0.5, pixels: 3.7e6 },
 }
 
 export class Engine {
