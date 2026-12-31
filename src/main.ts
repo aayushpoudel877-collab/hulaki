@@ -22,6 +22,7 @@ async function launch(q:URLSearchParams, developer=false) {
   const place = q.get('fly')
   if (!place || !Object.hasOwn(destinations,place)) return
   const destination = destinations[place as RegionId]
+  const urban=q.get('mode')==='city'
   if (!q.has('at')) q.set('at',destination.at)
   if (!q.has('t')) q.set('t',destination.t)
   const quality = q.get('q')
@@ -32,7 +33,7 @@ async function launch(q:URLSearchParams, developer=false) {
     await fly(q,status,developer)
     status('Ready',1)
     loading.hidden = true
-    id('destination').textContent = destination.name
+    id('destination').textContent = urban?'Pokhara · Lakeside':destination.name
     hud.hidden = false; id('touch').hidden = false
   } catch (error) {
     console.error('World load failed',error)
@@ -43,10 +44,11 @@ async function launch(q:URLSearchParams, developer=false) {
 }
 const mode=id<HTMLSelectElement>('mode'),placeSelect=id<HTMLSelectElement>('place'),begin=id<HTMLButtonElement>('begin'),restart=id<HTMLButtonElement>('restart-story')
 function menuState(){
-  const saved=campaignProgress(),story=mode.value==='story'
-  placeSelect.disabled=story
+  const saved=campaignProgress(),story=mode.value==='story',urban=mode.value==='city'
+  placeSelect.disabled=story||urban
+  if(urban)placeSelect.value='phewa'
   if(story)placeSelect.value=CHAPTERS[Math.min(4,saved.completed===5?0:saved.completed)].id
-  begin.textContent=story?(saved.completed>0&&saved.completed<5?'Resume chapter '+(saved.completed+1):'Begin the journey'):'Explore Nepal'
+  begin.textContent=story?(saved.completed>0&&saved.completed<5?'Resume chapter '+(saved.completed+1):'Begin the journey'):urban?'Drive through Pokhara':'Explore Nepal'
   restart.hidden=!story||saved.completed===0
 }
 restart.onclick=()=>{if(confirm('Start the story again? Saved progress will be cleared.')){resetCampaign();menuState()}}
