@@ -26,7 +26,7 @@ try {
     p.on('pageerror',err=>errors.push(err.message))
     p.on('console',msg=>{if(msg.type()==='error') errors.push(msg.text())})
     try {
-      await p.goto(base+'/?fly='+region+'&q=low&steady'+(region==='phewa'?'&mode=walk':''),{waitUntil:'domcontentloaded'})
+      await p.goto(base+'/?fly='+region+'&q=low&steady'+'&mode=story&skipintro&weather=clear',{waitUntil:'domcontentloaded'})
       await p.locator('#hud').waitFor({state:'visible',timeout:180000})
       await p.waitForFunction(()=>window.e?.r?.info.render.calls>0,{},{timeout:90000})
       if(region==='phewa'){
@@ -38,7 +38,18 @@ try {
       }
       const info=await p.evaluate(()=>({drawCalls:window.e.r.info.render.calls,triangles:window.e.r.info.render.triangles,frameMs:window.e.ms,water:window.w.group.getObjectByName('Mapped lakes and rivers')?.children.length??0}))
       await p.screenshot({path:out+'/'+region+'.png',timeout:90000})
-      report.push({region,...info,errors})
+      // Deterministic interaction QA: stage the courier near the recipient to verify UI,
+      // saved delivery and chapter transitions without automating the entire hiking route.
+      await p.evaluate(()=>{const [x,z]=window.campaign.chapter.route.goal;window.walker.pos.x=x+2;window.walker.pos.z=z})
+      await p.locator('#interact').waitFor({state:'visible',timeout:90000})
+      await p.locator('#interact').click()
+      await p.locator('#dialogue').waitFor({state:'visible',timeout:30000})
+      await p.screenshot({path:out+'/'+region+'-letter.png',timeout:90000})
+      await p.locator('#dialogue-actions button').first().click()
+      await p.locator('#dialogue-actions button').first().click()
+      const delivered=await p.evaluate(()=>JSON.parse(localStorage.getItem('hulaki-campaign-v1')).completed)
+      if(delivered!==['phewa','bhaktapur','kagbeni','langtang','khumbu'].indexOf(region)+1)throw Error('Delivery was not saved')
+      report.push({region,...info,delivered,errors})
       console.log(region,info,errors)
       if(errors.length) throw Error(region+': '+errors.join('; '))
     } catch(error) {
