@@ -31,3 +31,21 @@ select{width:100%;padding:14px 12px;border:1px solid #a8b5a64d;background:#20302
 .dpad{display:grid;grid-template-columns:repeat(3,48px);gap:4px}.dpad button:first-child{grid-column:2}.dpad button:nth-child(2){grid-column:1}.vertical{display:grid;gap:5px}
 @media(pointer:coarse){#touch:not([hidden]){display:flex}.desktop-hint{display:none}}
 @media(max-width:640px){.panel{grid-template-columns:1fr;gap:24px;padding:24px}.brand{font-size:64px}.nepali{margin-bottom:10px}#menu{align-items:center;padding:12px}.intro{margin:10px 0}.hudbox{max-width:74vw}}
+
+/* Postal journal is a compact readable overlay, separate from the world. */
+#route-thread{display:inline-block;width:7px;height:16px;vertical-align:text-bottom;margin-right:7px;border-radius:1px}
+#navigation{position:absolute;left:50%;bottom:10%;transform:translateX(-50%);display:grid;justify-items:center;gap:10px;pointer-events:none}
+#compass{font-size:24px;color:#ead3a0;filter:drop-shadow(0 1px 3px #000);line-height:1.2}
+#interact{pointer-events:auto;background:#e8d1a6;color:#29251c;border:1px solid #e9d6ad;padding:12px 22px;font-weight:700;border-radius:3px;box-shadow:0 4px 18px #0005}
+#dialogue{position:absolute;inset:0;z-index:8;background:linear-gradient(0deg,#101917e8 0%,#14232382 45%,#14232333 100%);display:grid;place-items:end center;overflow:auto;padding:24px}
+#dialogue article{width:min(680px,100%);max-height:88dvh;overflow:auto;background:#e9e0cc;color:#2d352d;border:1px solid #b4a98b;padding:clamp(20px,4vw,36px);box-shadow:0 16px 60px #0008;border-top:4px solid #718a77;border-radius:2px}
+#dialogue-speaker{font-size:13px;font-weight:700;color:#656b59}
+#dialogue-title{font-family:Georgia,serif;color:#202e29;font-size:30px;margin:8px 0 14px}
+#dialogue-body{font:17px/1.65 Georgia,serif;white-space:pre-wrap;margin:0 0 20px}
+#dialogue-actions{display:grid;gap:8px}
+#dialogue-actions button,#restart-story{padding:12px 15px;border-radius:2px;border:1px solid #9b9d83;background:#30463c;color:#f7ecd7;text-align:left}
+#dialogue-actions button:hover{background:#4e6651}
+#restart-story{text-align:center;background:transparent;border-color:#829389}
+select:disabled{opacity:.55}
+@media(pointer:coarse){#navigation{bottom:24%}}
+@media(max-width:640px){#dialogue{padding:12px;place-items:center}#dialogue-body{font-size:16px}#dialogue-title{font-size:24px}}
