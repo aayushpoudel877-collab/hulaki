@@ -12,8 +12,8 @@ function loft(stations:Station[]){
     for(let i=0;i<ring.length;i++){verts.push(ring[i][0]*w,y+ring[i][1]*h,z);uv.push(i/ring.length,j/(stations.length-1))}
   }
   const n=ring.length
-  for(let j=0;j<stations.length-1;j++)for(let i=0;i<n;i++){const a=j*n+i,b=j*n+(i+1)%n;idx.push(a,b,a+n,b,b+n,a+n)}
-  for(let i=1;i<n-1;i++){idx.push(0,i+1,i);const a=(stations.length-1)*n;idx.push(a,a+i,a+i+1)}
+  for(let j=0;j<stations.length-1;j++)for(let i=0;i<n;i++){const a=j*n+i,b=j*n+(i+1)%n;idx.push(a,a+n,b,b,a+n,b+n)}
+  for(let i=1;i<n-1;i++){idx.push(0,i,i+1);const a=(stations.length-1)*n;idx.push(a,a+i+1,a+i)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g
 }
 const BODY=loft([[-2.02,.73,.36,.40],[-1.89,.89,.30,.52],[-1.60,.93,.28,.58],[-.95,.91,.30,.55],[.75,.92,.29,.54],[1.52,.90,.30,.49],[1.94,.79,.35,.39],[2.03,.68,.41,.29]])
