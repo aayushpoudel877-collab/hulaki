@@ -56,6 +56,17 @@ export class Streets {
   private curb=pbr({color:0x98958a,roughness:.91,side:THREE.DoubleSide},{surface:'diffuseColor.rgb*=.74+.34*texture(uNoise,vW.xz*2.3).r;'})
   private paint=pbr({color:0xe5e0cd,roughness:.83,side:THREE.DoubleSide},{surface:'diffuseColor.rgb*=.75+.3*texture(uNoise,vW.xz*13.).r;'})
   constructor(private w:World,private network:Roads){this.group.name='Urban road surfaces';w.group.add(this.group)}
+  async loadTextures(base:string){
+    try{
+      const root=base+'data/city/',manifest=await fetch(root+'manifest.json').then(r=>r.json())
+      if(!manifest.asphalt)return
+      const loader=new THREE.TextureLoader()
+      const [map,normal,rough]=await Promise.all(['asphalt-color.jpg','asphalt-normal.jpg','asphalt-roughness.jpg'].map(f=>loader.loadAsync(root+f)))
+      for(const t of [map,normal,rough]){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(8,this.w.e.r.capabilities.getMaxAnisotropy())}
+      map.colorSpace=THREE.SRGBColorSpace
+      this.asphalt.color.set(0xcacaca);this.asphalt.map=map;this.asphalt.normalMap=normal;this.asphalt.roughnessMap=rough;this.asphalt.normalScale.set(.63,.63);this.asphalt.needsUpdate=true
+    }catch{ /* Procedural fallback remains valid offline. */ }
+  }
   update(x:number,z:number){
     if(Math.hypot(x-this.lastX,z-this.lastZ)<100)return
     this.lastX=x;this.lastZ=z
@@ -80,5 +91,5 @@ export class Streets {
       const mesh=new THREE.Mesh(makeGeometry(data),mat);mesh.receiveShadow=true;this.group.add(mesh)
     }
   }
-  dispose(){for(const o of this.group.children)if(o instanceof THREE.Mesh)o.geometry.dispose();this.asphalt.dispose();this.curb.dispose();this.paint.dispose()}
+  dispose(){for(const o of this.group.children)if(o instanceof THREE.Mesh)o.geometry.dispose();this.asphalt.map?.dispose();this.asphalt.normalMap?.dispose();this.asphalt.roughnessMap?.dispose();this.asphalt.dispose();this.curb.dispose();this.paint.dispose()}
 }
