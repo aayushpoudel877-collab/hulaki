@@ -25,7 +25,7 @@ export function vegetation(data:Synth,quality:'low'|'medium'|'high') {
     cylinder(new THREE.Vector3(0,0,0),new THREE.Vector3(.008,.95,0),needle?.018:.023)
     const positions:number[]=[],normals:number[]=[],colors:number[]=[]
     const color=new THREE.Color()
-    const count=needle?24:slender?19:22,leavesPer=high?70:10
+    const count=needle?24:slender?19:22,leavesPer=high?95:25
     for(let i=0;i<count;i++){
       const t=i/(count-1),angle=6.283*(i*.382+rand()*.15)
       const y=needle?.23+t*.72:.46+t*.49
@@ -34,15 +34,15 @@ export function vegetation(data:Synth,quality:'low'|'medium'|'high') {
       cylinder(start,end,needle?.009*(1-t)+.003:.009)
       for(let j=0;j<leavesPer;j++){
         const az=rand()*Math.PI*2,zz=rand()*2-1,rr=Math.sqrt(1-zz*zz)*Math.cbrt(rand())
-        const spread=needle?.07:slender?.075:.12
+        const spread=needle?.095:slender?.09:.145
         v.set(end.x+Math.cos(az)*rr*spread,end.y+zz*spread*.7,end.z+Math.sin(az)*rr*spread)
         const theta=rand()*Math.PI*2
         a.set(Math.cos(theta),rand()*.9-.45,Math.sin(theta)).normalize()
         b.set(-a.z,rand()*.9-.45,a.x).normalize()
-        const r=(high?.012:.033)*(0.8+rand()*.8)*(needle?.7:1.2)
+        const r=(high?.021:.057)*(0.8+rand()*.8)*(needle?.82:1.15)
         a.multiplyScalar(r);b.multiplyScalar(r*(needle?.47:.66))
         const normal=a.clone().cross(b).normalize()
-        color.set(needle?0x344a30:slender?0x536d38:0x57703b).multiplyScalar(.72+rand()*.50)
+        color.set(needle?0x415a36:slender?0x65794a:0x607d43).multiplyScalar(.68+rand()*.61)
         const pts=[v.clone().sub(a),v.clone().add(b),v.clone().add(a),v.clone().sub(b)]
         for(const k of [0,1,2,0,2,3]){
           positions.push(...pts[k].toArray());normals.push(...normal.toArray());colors.push(color.r,color.g,color.b)
