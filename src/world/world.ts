@@ -8,6 +8,9 @@ import type { Synth } from './synth.worker'
 import { Terrain } from './terrain'
 import { water } from './water'
 import { vegetation } from './vegetation'
+import { architecture } from './architecture'
+import { landmarks } from './landmarks'
+import { groundDetail } from './ground-detail'
 
 const BASE = import.meta.env.BASE_URL
 
@@ -53,7 +56,10 @@ export class World {
     const plants=vegetation(data,e.quality)
     this.group.add(plants.group)
     this.updates.push(plants.update)
-    this.trash.push(this.terrain, hm, sat, waters,plants)
+    const details=architecture(this), scenery=landmarks(this), groundCover=groundDetail(this)
+    this.group.add(details.group,scenery.group,groundCover.group)
+    this.updates.push(details.update,groundCover.update)
+    this.trash.push(this.terrain, hm, sat, waters,plants,details,scenery,groundCover)
     e.scene.add(this.group)
   }
   update(dt: number, cam: THREE.PerspectiveCamera) {
