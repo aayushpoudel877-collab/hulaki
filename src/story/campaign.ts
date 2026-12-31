@@ -32,7 +32,7 @@ export class Campaign {
   private journal=document.getElementById('journal')!
   private completed=false
   paused=false
-  private constructor(private w:World,private walk:Walk,private quality:string){
+  private constructor(w:World,private walk:Walk,private quality:string){
     this.index=CHAPTERS.findIndex(c=>c.id===w.id);this.chapter=CHAPTERS[this.index]
     document.getElementById('mode-label')!.textContent='Chapter '+(this.index+1)+' · '+this.chapter.title
     document.getElementById('route-thread')!.style.background=this.chapter.color
