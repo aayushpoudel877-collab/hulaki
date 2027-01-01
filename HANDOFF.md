@@ -56,3 +56,5 @@ Keep heavy baking and tests on GitHub Actions. Use redistributable licensed asse
 - Fixes failed road texture downloads via direct Poly Haven CDN and API fallback. Continuous road joins, actual lane marking distances, sidewalk geometry, utility cables, street furniture and road-contact shadow are generated locally.
 - Two-axle lateral tyre forces, ground grade/off-road rolling resistance, footprint-polygon collision and controlled rebound, real wheel contact, bounded tyre marks/dust/spray; no arbitrary fence at road edges. Building exteriors and terrain use mapped footprints, but their facade designs are procedural approximations.
 - Dedicated driving browser QA checks actual detailed model load, movement, brake, cameras and enter/exit; unit tests cover corner collisions. Public preview remains a browser-scale original game, not a recreation of a commercial title.
+
+Visual QA passed and showed shadow acne/banding. Follow-up corrects the shadow bias sign for reversed-depth rendering and slightly softens the vehicle paint highlights.

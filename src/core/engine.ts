@@ -45,7 +45,8 @@ export class Engine {
     const s = this.sun.shadow
     s.camera.far = this.q.reach; s.camera.near = 0.5
     s.mapSize.set(this.q.shadow, this.q.shadow)
-    s.normalBias = 0.05; s.bias = this.r.capabilities.reversedDepthBuffer ? 0.0002 : -0.0002; s.radius = 1.6
+    // Three applies the reversed-depth sign internally. Negative bias works in both modes.
+    s.normalBias = 0.075; s.bias = -0.00085; s.radius = 2.2
     this.post = new Post(this.r)
     this.resize()
     window.addEventListener('resize', () => this.resize())

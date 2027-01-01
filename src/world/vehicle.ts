@@ -128,7 +128,7 @@ export class Vehicle {
         for(const m of list)if(m instanceof THREE.MeshStandardMaterial){
           const n=m.name.toLowerCase()
           if(n.includes('license')){m.map=null;m.color.set(0xd9d5c8);m.roughness=.65;m.metalness=0}
-          if(n.includes('paint')){m.color.set(n.includes('2')?0x182326:0x4c2525);m.roughness=.28;m.envMapIntensity=.95}
+          if(n.includes('paint')){m.color.set(n.includes('2')?0x202527:0x88433b);m.metalness=.38;m.roughness=.32;m.envMapIntensity=.80}
           if(n.includes('brakelight')&&!importedBrake.includes(m)){importedBrake.push(m);m.emissive.set(0xb82113);m.emissiveIntensity=.25}
           if(n.includes('glass')&&m instanceof THREE.MeshPhysicalMaterial){m.roughness=.13;m.transmission=.35;m.color.set(0x8c969b)}
           m.needsUpdate=true
