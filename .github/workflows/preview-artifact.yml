@@ -26,6 +26,10 @@ jobs:
         run: |
           python3 -m pip install --quiet rasterio pillow
           timeout 75s python3 tools/refresh-sentinel.py
+      - name: Refresh mapped building attributes (optional)
+        continue-on-error: true
+        timeout-minutes: 1
+        run: timeout 52s python3 tools/refresh-building-tags.py
       - run: npm run build
       - uses: actions/upload-artifact@v4
         with:

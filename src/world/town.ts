@@ -127,6 +127,12 @@ export function buildTown(P: Place, osm: Osm, ground: Ground): Town {
       if (r() < (old ? 0.72 : 0.12) && square && A < 190) { style = 'newar'; floors = levels || (A < 18 ? 2 : r() < 0.55 ? 3 : 4); tint = pick(BRICK); roof = 'tile'; over = 0.75; pitch = 0.52 } else { style = r() < 0.62 ? 'infill' : 'concrete'; floors = levels || (A < 25 ? 2 : [2, 3, 3, 4, 4, 5][Math.floor(r() * 6)]); tint = style === 'infill' ? pick(BRICK) : pick(PAINT) }
     } else if (P.town === 'mustang') { style = 'mud'; floors = levels || (A < 40 ? 1 : r() < 0.75 ? 2 : 3); tint = pick(MUD) } else if (P.town === 'langtang') { style = 'stone'; floors = levels || 1; tint = pick(STONE); if (square) { roof = 'tin'; pitch = 0.36; over = 0.5 } } else { style = 'stone'; floors = levels || (A > 150 ? 2 : 1); tint = pick(STONE); if (square) { roof = 'tin'; pitch = 0.3; over = 0.35 } }
 
+    // The actual mapped attributes override procedural style when available.
+    const material=w.t['building:material'],mappedColor=w.t['building:colour']
+    if(P.town==='pokhara'&&style==='concrete'&&(material==='brick'||material==='stone')){style=material==='brick'?'infill':'stone';tint=pick(material==='brick'?BRICK:STONE)}
+    if(mappedColor&&/^#[0-9a-f]{6}$/i.test(mappedColor))tint=mappedColor
+    const shape=w.t['roof:shape'],roofMaterial=w.t['roof:material']
+    if(shape==='flat')roof='flat';else if(square&&['gabled','hipped','pyramidal','skillion'].includes(shape??'')){roof=roofMaterial==='tiles'?'tile':'tin';pitch=.32}
     // Prefer measured OSM height/level tags over inferred storeys.
     const measured=parseFloat(w.t.height??'');if(Number.isFinite(measured)&&measured>=2&&measured<85&&!levels)floors=Math.max(1,Math.round(measured/STYLES[style].floor))
     const st = STYLES[style], F = Number.isFinite(measured)&&measured>=2&&measured<85?measured/floors:st.floor, y0 = lerp(lo, hi, 0.55), top = y0 + floors * F

@@ -38,7 +38,13 @@ export class World {
 
   static async load(e: Engine, id: RegionId, tex: TextureSet, step: (s: string, k: number) => void) {
     const u = `${BASE}data/${id}/`
-    const [data, sat] = await Promise.all([synth(id, e.q.ground, step), layers(['near', 'mid', 'far'].map((f) => `${u}${f}.webp`), e.q.ground)])
+    // Use a verified recent Sentinel observation on the actual terrain colour,
+    // not only on the atlas. Preserve the original height and collision mesh.
+    let near=u+'near.webp'
+    if(id==='phewa'){
+      try{const r=await fetch(u+'sentinel-latest.json');const m=r.ok?await r.json():null;if(m?.available&&m.image==='sentinel-latest.webp')near=u+m.image}catch{}
+    }
+    const [data, sat] = await Promise.all([synth(id, e.q.ground, step), layers([near,u+'mid.webp',u+'far.webp'],e.q.ground).catch(()=>layers([u+'near.webp',u+'mid.webp',u+'far.webp'],e.q.ground))])
     step('Opening the sky', 0.95)
     return new World(e, id, data, sat, tex)
   }

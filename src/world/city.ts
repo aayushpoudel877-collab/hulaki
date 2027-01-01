@@ -91,6 +91,7 @@ export class City {
     if(w.id==='phewa'){
       const root=base+'data/phewa/',status=document.getElementById('satellite-date')!
       const original=new Image();original.onload=()=>{if(!c.satellite){c.satellite=original;c.drawAtlas()}};original.src=root+'near.webp'
+      fetch(root+'building-refresh.json').then(r=>r.ok?r.json():null).then(m=>{if(m?.available)document.getElementById('building-date')!.textContent='Mapped building attributes: '+String(m.matched)+' matched footprints · OpenStreetMap snapshot '+String(m.snapshot??m.retrieved).slice(0,10)}).catch(()=>{})
       fetch(root+'sentinel-latest.json').then(r=>r.ok?r.json():null).then(m=>{
         if(!m?.available||m.image!=='sentinel-latest.webp'||typeof m.acquired!=='string')return
         const img=new Image();img.onload=()=>{c.satellite=img;status.textContent='Sentinel-2 acquisition: '+m.acquired.slice(0,10)+' · 10 m · modified Copernicus imagery';c.drawAtlas()};img.src=root+'sentinel-latest.webp'
