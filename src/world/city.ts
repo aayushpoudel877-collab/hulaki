@@ -88,7 +88,14 @@ export class City {
   static async create(w:World,base:string){
     const c=new City(w,await Person.load(base))
     await c.streets.loadTextures(base)
-    if(w.id==='phewa'){const img=new Image();img.src=base+'data/phewa/near.webp';img.onload=()=>{c.satellite=img;c.drawAtlas()}}
+    if(w.id==='phewa'){
+      const root=base+'data/phewa/',status=document.getElementById('satellite-date')!
+      const original=new Image();original.onload=()=>{if(!c.satellite){c.satellite=original;c.drawAtlas()}};original.src=root+'near.webp'
+      fetch(root+'sentinel-latest.json').then(r=>r.ok?r.json():null).then(m=>{
+        if(!m?.available||m.image!=='sentinel-latest.webp'||typeof m.acquired!=='string')return
+        const img=new Image();img.onload=()=>{c.satellite=img;status.textContent='Sentinel-2 acquisition: '+m.acquired.slice(0,10)+' · 10 m · modified Copernicus imagery';c.drawAtlas()};img.src=root+'sentinel-latest.webp'
+      }).catch(()=>{})
+    }
     const candidates=c.traffic.map(t=>t.route).filter(p=>p.length>35)
     const types=w.e.quality==='high'?['bikash','thuli','rabin']:['bikash','thuli']
     await Promise.all(types.map(async(name,i)=>{

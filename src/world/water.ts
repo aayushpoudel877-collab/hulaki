@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { BASE_GLSL, U } from '../gfx/shared'
 import type { Pond, River, Synth } from './synth.worker'
+import type { Engine } from '../core/engine'
 
 /** Earcut preserves concave, mapped shorelines instead of covering the surrounding land. */
 export function pondGeometry(pond: Pond): THREE.BufferGeometry | null {
@@ -47,12 +48,10 @@ export function riverGeometry(river: River, half: number): THREE.BufferGeometry 
   return geometry
 }
 
-/** Animated dielectric water in the existing HDR lighting pipeline.
- * Sky reflection is analytic; a planar terrain reflection is a separate later milestone.
- */
+/** Animated dielectric water, with a projected reflection target for large lakes. */
 function waterMaterial(flow: number, tint: THREE.Color) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...U, uFlow: { value: flow }, uTint: {value: tint} },
+    uniforms: { ...U, uFlow: { value: flow }, uTint: {value: tint},uMirror:{value:0},uMirrorTex:{value:null as THREE.Texture|null},uMirrorMatrix:{value:new THREE.Matrix4()} },
     side: THREE.DoubleSide,
     depthWrite: true,
     depthTest: true,
@@ -65,6 +64,7 @@ function waterMaterial(flow: number, tint: THREE.Color) {
       varying vec3 vW;
       uniform float uFlow;
       uniform vec3 uTint;
+      uniform sampler2D uMirrorTex;uniform float uMirror;uniform mat4 uMirrorMatrix;
       void main() {
         vec3 V = normalize(uCam - vW);
         float D = length(uCam-vW);
@@ -86,25 +86,59 @@ function waterMaterial(flow: number, tint: THREE.Color) {
         vec3 sky = skyLut(normalize(vec3(R.x,max(.025,R.y),R.z)));
         vec3 body = uTint*(uAmbient + skyLut(vec3(0.,1.,0.))*.26 + uSunE*.09*terrainSun(vW));
         float glint = pow(max(dot(R,uSunDir),0.),mix(128.,38.,ripple*3.))*terrainSun(vW);
-        vec3 light = mix(body,sky,f) + glint*uSunE*.34;
+        vec3 reflected=sky;
+        if(uMirror>.001){vec4 clip=uMirrorMatrix*vec4(vW,1.);vec2 uv=clip.xy/max(clip.w,.001)*.5+.5;uv+=wave*ripple*.013;float edge=smoothstep(0.,.06,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y)));if(clip.w>0.&&edge>0.)reflected=mix(sky,texture(uMirrorTex,uv).rgb,uMirror*edge);}
+        vec3 light = mix(body,reflected,f) + glint*uSunE*.34;
         light += uBellCol*bellWave(vW)*.2;
         gl_FragColor = vec4(airOver(max(light,vec3(0.)),vW),1.);
       }`
   })
 }
 
-export function water(data: Synth) {
+export function water(data: Synth,e?:Engine) {
   const group = new THREE.Group()
   group.name = 'Mapped lakes and rivers'
   const lake = waterMaterial(0,new THREE.Color('#376d68'))
   const river = waterMaterial(1,new THREE.Color('#637c76'))
+  let planar:THREE.Mesh|null=null, planeY=0,area=0
   for (const p of data.ponds) {
     const geometry = pondGeometry(p)
-    if (geometry) group.add(new THREE.Mesh(geometry,lake))
+    if (geometry){const mesh=new THREE.Mesh(geometry,lake);group.add(mesh);const radius=geometry.boundingSphere?.radius??0;if(p.lake&&radius>area){area=radius;planar=mesh;planeY=p.y+.025}}
   }
   for (const r of data.rivers) {
     const geometry = riverGeometry(r,data.meta.near/2)
     if (geometry) group.add(new THREE.Mesh(geometry,river))
+  }
+  // Render a mirrored camera at a lower resolution. Skip tiny ponds, distant
+  // lakes and low-quality mode; restore renderer state even on an error.
+  let before:(()=>void)|null=null
+  if(e&&planar&&e.quality!=='low'){
+    const mesh=planar,mainMat=lake,mirrorMat=waterMaterial(0,new THREE.Color('#376d68')),u=mirrorMat.uniforms
+    // Keep shared sky/weather uniforms live rather than cloning their values.
+    Object.assign(u,U);mesh.material=mirrorMat
+    const width=e.quality==='high'?768:384
+    const rt=new THREE.WebGLRenderTarget(width,Math.round(width*.65),{type:THREE.HalfFloatType,depthBuffer:true,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter})
+    const cam=new THREE.PerspectiveCamera(),dir=new THREE.Vector3(),up=new THREE.Vector3(),look=new THREE.Vector3(),zone=mesh.geometry.boundingSphere!,plane=new THREE.Plane(new THREE.Vector3(0,1,0),-planeY+.03)
+    let last=-100,failed=false
+    u.uMirrorTex.value=rt.texture
+    before=()=>{
+      if(failed)return
+      const src=e.cam,r=e.r,s=src.position
+      if(s.y<planeY+.1||Math.hypot(s.x-zone.center.x,s.z-zone.center.z)>zone.radius+950){u.uMirror.value=0;return}
+      if(e.time-last<.18)return;last=e.time
+      cam.copy(src,false);cam.clearViewOffset();cam.position.set(s.x,2*planeY-s.y,s.z)
+      src.getWorldDirection(dir);dir.y*=-1;up.set(0,1,0).applyQuaternion(src.quaternion);up.y*=-1;cam.up.copy(up);cam.lookAt(look.copy(cam.position).add(dir));cam.updateMatrixWorld(true)
+      const oldTarget=r.getRenderTarget(),oldAuto=r.autoClear,oldPlanes=r.clippingPlanes,shadows=r.shadowMap.autoUpdate
+      const oldColor=r.getClearColor(new THREE.Color()),oldAlpha=r.getClearAlpha()
+      group.visible=false
+      try{
+        r.clippingPlanes=[plane];r.shadowMap.autoUpdate=false;r.autoClear=false;r.setRenderTarget(rt);r.setClearColor(0,1);r.clear(true,true);r.render(e.scene,cam)
+        u.uMirrorMatrix.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);u.uMirror.value=.91
+      }catch(error){failed=true;u.uMirror.value=0;console.warn('Planar reflection disabled',error)}
+      finally{group.visible=true;r.clippingPlanes=oldPlanes;r.shadowMap.autoUpdate=shadows;r.autoClear=oldAuto;r.setRenderTarget(oldTarget);r.setClearColor(oldColor,oldAlpha)}
+    }
+    e.before.push(before)
+    return {group,dispose(){if(before)e.before=e.before.filter(f=>f!==before);rt.dispose();mirrorMat.dispose();mainMat.dispose();river.dispose()}}
   }
   return {group,dispose() { lake.dispose(); river.dispose() }}
 }

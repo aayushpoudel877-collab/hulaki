@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { World } from './world'
-import { pbr } from '../gfx/shared'
+import { pbr,patch } from '../gfx/shared'
 import { roadMaps } from '../gfx/street-material'
 
 export type Road={p:number[];k:string;w:number;n?:string}
@@ -34,11 +34,16 @@ type Surface={pos:number[];uv:number[];indices:number[]}
 const surface=():Surface=>({pos:[],uv:[],indices:[]})
 function strip(a:Surface,w:World,ax:number,az:number,bx:number,bz:number,left:number,right:number,height:number){
   const len=Math.hypot(bx-ax,bz-az);if(len<.02)return
-  const nx=-(bz-az)/len,nz=(bx-ax)/len,i=a.pos.length/3
-  for(const [x,z] of [[ax+nx*left,az+nz*left],[ax+nx*right,az+nz*right],[bx+nx*left,bz+nz*left],[bx+nx*right,bz+nz*right]]){
+  const nx=-(bz-az)/len,nz=(bx-ax)/len,start=a.pos.length/3
+  const lo=Math.min(left,right),hi=Math.max(left,right),steps=Math.max(1,Math.ceil(len/2.2)),across=Math.max(1,Math.ceil((hi-lo)/1.25))
+  for(let j=0;j<=steps;j++)for(let k=0;k<=across;k++){
+    const t=j/steps,wid=THREE.MathUtils.lerp(lo,hi,k/across),x=THREE.MathUtils.lerp(ax,bx,t)+nx*wid,z=THREE.MathUtils.lerp(az,bz,t)+nz*wid
     a.pos.push(x,w.ground.height(x,z)+height,z);a.uv.push(x*.45,z*.45)
   }
-  a.indices.push(i,i+2,i+1,i+1,i+2,i+3)
+  const stride=across+1
+  for(let j=0;j<steps;j++)for(let k=0;k<across;k++){
+    const i=start+j*stride+k;a.indices.push(i,i+1,i+stride,i+1,i+stride+1,i+stride)
+  }
 }
 function makeGeometry(a:Surface) {
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(a.pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(a.uv,2));g.setIndex(a.indices);g.computeVertexNormals();return g
@@ -49,7 +54,7 @@ function makeGeometry(a:Surface) {
 export class Streets {
   readonly group=new THREE.Group()
   private lastX=Infinity;private lastZ=Infinity
-  private asphalt=pbr({color:0xffffff,roughness:1,side:THREE.DoubleSide},{
+  private asphalt=patch(new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:1,clearcoat:0.12,clearcoatRoughness:.28,side:THREE.DoubleSide}),{
     surface:`float aggregate=texture(uNoise,vW.xz*8.3).r;float wear=texture(uNoise,vW.xz*.19).g;float fine=texture(uNoise,vW.xz*36.).b;
     diffuseColor.rgb*=.87+.16*aggregate+.08*fine+.12*wear;
     float tire=texture(uNoise,vW.xz*.12).r;float puddle=smoothstep(.48,.76,wear*.7+tire*.3);float damp=uWetness*(.48+.52*puddle);
@@ -70,6 +75,7 @@ export class Streets {
     }catch{ /* Procedural fallback remains valid offline. */ }
   }
   update(x:number,z:number){
+    this.asphalt.clearcoat=.06+.72*this.w.terrain.uniforms.uWet.value;this.asphalt.clearcoatRoughness=.34-.22*this.w.terrain.uniforms.uWet.value
     if(Math.hypot(x-this.lastX,z-this.lastZ)<100)return
     this.lastX=x;this.lastZ=z
     for(const o of [...this.group.children]){this.group.remove(o);if(o instanceof THREE.Mesh)o.geometry.dispose()}

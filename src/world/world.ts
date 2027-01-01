@@ -51,7 +51,7 @@ export class World {
     e.lat = data.meta.lat; e.lon = data.meta.lon
     const hm = houseMaterial(tex)
     this.group.add(houses(data.town, hm))
-    const waters = water(data)
+    const waters = water(data,e)
     this.group.add(waters.group)
     const plants=vegetation(data,e.quality)
     this.group.add(plants.group)

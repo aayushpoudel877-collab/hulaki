@@ -20,6 +20,12 @@ jobs:
       - run: npm ci
       - run: npm run test
       - run: python3 tools/bake-city-assets.py
+      - name: Refresh open satellite atlas (optional)
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          python3 -m pip install --quiet rasterio pillow
+          timeout 75s python3 tools/refresh-sentinel.py
       - run: npm run build
       - uses: actions/upload-artifact@v4
         with:

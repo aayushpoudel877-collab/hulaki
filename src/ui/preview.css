@@ -81,3 +81,5 @@ select:disabled{opacity:.55}
 #city-atlas p{margin:0;font-size:12px;color:#c7d5cc;line-height:1.5}
 #city-atlas small,#city-atlas a{color:#afcec6}
 #atlas-close{border:1px solid #a5b6aa65;background:#263c3a;color:#fff;padding:8px 14px}
+
+.atlas-references{display:flex;flex-wrap:wrap;gap:12px;font-size:13px}

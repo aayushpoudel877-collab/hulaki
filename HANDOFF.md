@@ -36,3 +36,9 @@ The compact five-chapter version does not yet implement the original spec's enti
 Original detailed narrative, coordinates, credits and data formats: [notes.md](specs/001-hulaki-game/notes.md). Original requirements: [spec.md](specs/001-hulaki-game/spec.md).
 
 Keep heavy baking and tests on GitHub Actions. Use redistributable licensed assets and retain their credits. Never commit tokens or secrets. Public hosting is separate from GitHub repository visibility.
+
+## Surface rendering and data provenance
+- Road strips follow the existing mapped centerlines, subdivided along and across their width to match terrain; layered wet clearcoat, normal and roughness maps.
+- Terrain uses DEM vertex displacement plus a small visual-only relief field away from roads and the player. Continuous triplanar slope masking replaces temporal dithering, with snow preferentially on shallower slopes. Khardung La, Ladakh, is a separate region not present in this Nepal build.
+- The largest mapped lake receives a lower-resolution mirrored-camera planar reflection on balanced/high; low quality retains the analytical sky reflection. Weather-aware HDR environment lighting remains procedural rather than a photographed HDRI.
+- Optional open satellite refresh: tools/refresh-sentinel.py queries recent Copernicus Sentinel-2 L2A scenes via Earth Search, checks full bounding box and scene classification, and produces date/provenance plus a 10 m-resolution atlas overlay. It does not modify building geometry or collision data. Failure preserves the bundled atlas. Run the Refresh open satellite atlas workflow independently, or build a new preview package to attempt a refresh. Satellite scenes are periodic observations, not continuous live coverage. Google Earth/Maps and Copernicus Browser are external reference links; no proprietary Google tiles are extracted or redistributed. Building elevations and facades are still approximated when map tags don't provide them.
