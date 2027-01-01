@@ -183,6 +183,7 @@ export class Atmosphere {
   private envScene = new THREE.Scene()
   private last = new THREE.Vector4(9, 9, 9, 9)
   private envLast = new THREE.Vector3(9, 9, 9)
+  private envCloud=-1
   private uD = {
     uMoonDir: { value: new THREE.Vector3(0, -1, 0) }, uDisc: { value: new THREE.Color() }, uStars: { value: 0 },
     uCloud: { value: 0 }, uCloudH: { value: 7000 }, uMoon: { value: 0 }, uCirrus: { value: 0 },
@@ -221,10 +222,11 @@ export class Atmosphere {
     this.pmrem = new THREE.PMREMGenerator(r)
     // the ground half of the environment, a rough bounce colour
     const ball = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 24), new THREE.ShaderMaterial({
-      side: THREE.BackSide, uniforms: { ...U, uGround: { value: new THREE.Color(0.1, 0.1, 0.08) } },
+      side: THREE.BackSide, uniforms: { ...U, uGround: { value: new THREE.Color(0.1, 0.1, 0.08) },uCloudAmount:{value:0} },
       vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: /* glsl */ `${BASE_GLSL} varying vec3 vP; uniform vec3 uGround;
+      fragmentShader: /* glsl */ `${BASE_GLSL} varying vec3 vP; uniform vec3 uGround;uniform float uCloudAmount;
         void main() { vec3 v = normalize(vP); vec3 s = skyLut(vec3(v.x, max(v.y, .02), v.z)) + uAmbient * .4;
+          float clouds=texture(uNoise,v.xz/max(v.y,.12)*.39).r*.72+texture(uNoise,v.xz/max(v.y,.12)*1.21).g*.28;float cover=smoothstep(1.-uCloudAmount*.9,1.1-uCloudAmount*.7,clouds)*smoothstep(.01,.13,v.y);vec3 overcast=skyLut(vec3(0.,1.,0.))*.80+uSunE*.12+uAmbient;s=mix(s,overcast,cover*.80);
           vec3 g = uGround * (uSunE * max(uSunDir.y, 0.) / 3.14159 + skyLut(vec3(0., 1., 0.)) + uAmbient * .5);
           gl_FragColor = vec4(mix(g, s, smoothstep(-.08, .06, v.y)), 1.); }`,
     }))
@@ -288,7 +290,8 @@ export class Atmosphere {
     light.position.copy(U.uSunDir.value)
     light.color.copy(U.uSunE.value)
     light.intensity = 1
-    if (this.envLast.distanceToSquared(e.sun) > 0.00016) {
+    if (this.envLast.distanceToSquared(e.sun) > 0.00016||Math.abs(this.envCloud-this.look.cloud)>.12) {
+      this.envCloud=this.look.cloud;((this.envScene.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms.uCloudAmount.value=this.look.cloud
       this.envLast.copy(e.sun)
       const old = this.envRT
       const keep = U.uSunDir.value.clone()

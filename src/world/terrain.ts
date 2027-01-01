@@ -106,7 +106,12 @@ export class Terrain {
         vec2 o_ = fract(g_ * ${(quads / 2).toFixed(1)} + 1e-4) * 2.; o_ = step(.5, o_);
         w_ -= o_ * k_ * tile.z / ${quads.toFixed(1)};
         vec2 h_ = land(w_);
-        transformed = vec3(w_.x, h_.x - curve(distance(w_, uCam.xz)), w_.y); vBase = h_.y;`,
+        // Real DEM displacement remains the collision surface. Add centimetre-scale
+        // rock relief only beyond the immediate player/road zone.
+        vec4 mask_=textureLod(uSplat,vec3(w_/uMap.x+.5,2.),0.);
+        float nearMask_=(1.-smoothstep(30.,240.,d_))*smoothstep(12.,28.,d_)*(1.-smoothstep(.015,.15,mask_.g+mask_.a));
+        float relief_=(textureLod(uNoise,w_*.29,0.).g-.5)*.10*nearMask_*step(tile.z,40.);
+        transformed = vec3(w_.x, h_.x + relief_ - curve(distance(w_, uCam.xz)), w_.y); vBase = h_.y;`,
       fragmentHead: SURFACE_HEAD,
       surface: SURFACE,
     })
@@ -258,7 +263,7 @@ const SURFACE = /* glsl */ `
     if (uTerraces > 0. && aux.r > .02) {
       float t = vBase / ${STEP.toFixed(1)}, w = fwidth(t) + .001, f = fract(t);
       float riser = smoothstep(.72 - w, .74 + w, f) * (1. - smoothstep(1. - w * .5, 1. + w, f));
-      float k = clamp(1.25 - w * 1.5, 0., 1.) * aux.r;
+      float k = (1. - smoothstep(.07,.40,w)) * (1. - smoothstep(150.,650.,D)) * aux.r;
       float sl = length(N.xz) / max(N.y, .05);
       vec2 dn = N.xz / max(length(N.xz), 1e-3);
       float ns = mix(sl, mix(sl * .12, min(sl * 3.4, 2.6), riser), k);
@@ -274,10 +279,12 @@ const SURFACE = /* glsl */ `
       float w[8]; w[0] = A.x; w[1] = A.y; w[2] = A.z; w[3] = A.w; w[4] = B.x; w[5] = B.y; w[6] = B.z; w[7] = B.w;
       int a = 0, b = 1; float wa = -1., wb = -1.;
       for (int i = 0; i < 8; i++) { if (w[i] > wa) { b = a; wb = wa; a = i; wa = w[i]; } else if (w[i] > wb) { b = i; wb = w[i]; } }
-      vec2 q = P; float side = smoothstep(.24, .4, slope);
-      if (side > 0.) { vec3 an = abs(N); vec2 s = an.x > an.z ? vec2(vW.z, vW.y) : vec2(vW.x, vW.y); if (fract(sin(dot(gl_FragCoord.xy, vec2(12.9, 78.2)) + uTime) * 43758.5) < side) q = s; }
-      vec2 dx = dFdx(P), dy = dFdy(P); if (q != P) { dx = vec2(length(dFdx(vW))) * .7; dy = vec2(length(dFdy(vW))) * .7; }
+      vec2 q = P; float side = smoothstep(.18, .56, slope);
+      vec2 dx = dFdx(P), dy = dFdy(P);
       vec3 ca = textureGrad(uGround, vec3(q / uTile[a], uLayer[a]), dx / uTile[a], dy / uTile[a]).rgb, na = textureGrad(uGroundN, vec3(q / uTile[a], uLayer[a]), dx / uTile[a], dy / uTile[a]).rgb;
+      // Continuous triplanar slope mask, not frame-varying dither. Rock faces
+      // retain detail vertically instead of smearing a top-down texture.
+      if(side>.001){vec3 wgt=pow(abs(N),vec3(4.));wgt/=max(dot(wgt,vec3(1.)),.001);float total=max(.001,wgt.x+wgt.z);vec2 vx=vW.zy/uTile[a],vz=vW.xy/uTile[a];vec3 xcol=texture(uGround,vec3(vx,uLayer[a])).rgb,zcol=texture(uGround,vec3(vz,uLayer[a])).rgb;ca=mix(ca,(xcol*wgt.x+zcol*wgt.z)/total,side);}
       vec3 det = ca / uMean[a], own = ca * uSnowK[a]; vec2 dn = na.xy * 2. - 1.; float ro = na.z, ow = uOwn[a];
       if (wb > .06) {
         vec3 cb = textureGrad(uGround, vec3(q / uTile[b], uLayer[b]), dx / uTile[b], dy / uTile[b]).rgb, nb = textureGrad(uGroundN, vec3(q / uTile[b], uLayer[b]), dx / uTile[b], dy / uTile[b]).rgb;
@@ -298,9 +305,17 @@ const SURFACE = /* glsl */ `
     vec2 g = vec2(texture(uNoise, P * .0052).b - texture(uNoise, P * .0052 + .004).b, texture(uNoise, P * .0052 + .31).b - texture(uNoise, P * .0052 + .314).b);
     N = normalize(N + vec3(g.x, 0., g.y) * k * (1.2 + 5. * slope));
     col *= 1. + (texture(uNoise, P * .0021).r - .5) * .35 * k;
+    float grain = texture(uNoise,P*.031).g;
+    float canopy = smoothstep(.015,.12,sat.g-max(sat.r,sat.b));
+    col *= 1. + (grain-.5)*k*(.24+.35*canopy);
+    rough = mix(rough,.79,k*.3);
   }
-  if (uWet > 0.) { col *= 1. - .35 * uWet; rough = mix(rough, .35, uWet); }
-  col = mix(col, vec3(.62, .66, .72), uSnow * smoothstep(.62, .85, N.y) * .85);
+  if (uWet > 0.) {
+    float pooling = texture(uNoise,P*.056).r;
+    float damp = uWet * mix(.4,1.,smoothstep(.26,.66,pooling)) * mix(.45,1.,smoothstep(.68,.95,N.y));
+    col *= 1. - .42 * damp; rough = mix(rough,.24,damp);
+  }
+  float snowmask=smoothstep(.64,.94,N.y)*smoothstep(.20,.65,texture(uNoise,P*.037).r);col=mix(col,vec3(.62,.66,.72),uSnow*snowmask*.85);
   diffuseColor.rgb = col * mix(.45 + .55 * sky, 1., .25);
   roughnessFactor = clamp(rough, .3, 1.);
   normal = normalize((viewMatrix * vec4(N, 0.)).xyz);

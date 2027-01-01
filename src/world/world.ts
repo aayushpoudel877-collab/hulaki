@@ -6,6 +6,11 @@ import { houseMaterial, houses } from './houses'
 import type { RegionId } from './places'
 import type { Synth } from './synth.worker'
 import { Terrain } from './terrain'
+import { water } from './water'
+import { vegetation } from './vegetation'
+import { architecture } from './architecture'
+import { landmarks } from './landmarks'
+import { groundDetail } from './ground-detail'
 
 const BASE = import.meta.env.BASE_URL
 
@@ -33,7 +38,13 @@ export class World {
 
   static async load(e: Engine, id: RegionId, tex: TextureSet, step: (s: string, k: number) => void) {
     const u = `${BASE}data/${id}/`
-    const [data, sat] = await Promise.all([synth(id, e.q.ground, step), layers(['near', 'mid', 'far'].map((f) => `${u}${f}.webp`), e.q.ground)])
+    // Use a verified recent Sentinel observation on the actual terrain colour,
+    // not only on the atlas. Preserve the original height and collision mesh.
+    let near=u+'near.webp'
+    if(id==='phewa'){
+      try{const r=await fetch(u+'sentinel-latest.json');const m=r.ok?await r.json():null;if(m?.available&&m.image==='sentinel-latest.webp')near=u+m.image}catch{}
+    }
+    const [data, sat] = await Promise.all([synth(id, e.q.ground, step), layers([near,u+'mid.webp',u+'far.webp'],e.q.ground).catch(()=>layers([u+'near.webp',u+'mid.webp',u+'far.webp'],e.q.ground))])
     step('Opening the sky', 0.95)
     return new World(e, id, data, sat, tex)
   }
@@ -46,7 +57,15 @@ export class World {
     e.lat = data.meta.lat; e.lon = data.meta.lon
     const hm = houseMaterial(tex)
     this.group.add(houses(data.town, hm))
-    this.trash.push(this.terrain, hm, sat)
+    const waters = water(data,e)
+    this.group.add(waters.group)
+    const plants=vegetation(data,e.quality)
+    this.group.add(plants.group)
+    this.updates.push(plants.update)
+    const details=architecture(this), scenery=landmarks(this), groundCover=groundDetail(this)
+    this.group.add(details.group,scenery.group,groundCover.group)
+    this.updates.push(details.update,groundCover.update)
+    this.trash.push(this.terrain, hm, sat, waters,plants,details,scenery,groundCover)
     e.scene.add(this.group)
   }
   update(dt: number, cam: THREE.PerspectiveCamera) {

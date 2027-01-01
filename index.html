@@ -3,11 +3,77 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Hulaki</title>
-    <style>html, body { margin: 0; height: 100%; background: #10151c; overflow: hidden } canvas { display: block; width: 100vw; height: 100vh }</style>
+    <meta name="theme-color" content="#142323" />
+    <title>Hulaki — हुलाकी</title>
   </head>
   <body>
-    <canvas id="view"></canvas>
+    <canvas id="view" aria-label="Three-dimensional landscape"></canvas>
+    <main id="menu">
+      <section class="panel">
+        <div>
+          <p class="nepali" lang="ne">हुलाकी</p>
+          <h1 class="brand">Hulaki</h1>
+          <p class="intro">Five roads across Nepal. Five undelivered letters. One journey home.</p>
+          <p class="preview">Drive, explore and deliver the five letters</p>
+        </div>
+        <form id="launch" class="fields">
+          <label>Destination
+            <select id="place">
+              <option value="phewa">Pokhara — Phewa Lake</option>
+              <option value="bhaktapur">Bhaktapur — the old town</option>
+              <option value="kagbeni">Kagbeni — Mustang</option>
+              <option value="langtang">Langtang — the valley</option>
+              <option value="khumbu">Khumbu — Kala Patthar</option>
+            </select>
+          </label>
+          <label>Graphics quality
+            <select id="quality"><option value="low">Low</option><option value="medium" selected>Balanced</option><option value="high">High</option></select>
+          </label>
+          <label>Experience
+            <select id="mode"><option value="city" selected>Urban free roam · Pokhara</option><option value="story">Story mode</option><option value="walk">Free walking</option><option value="fly">Free-camera landscape</option></select>
+          </label>
+          <label>Landscape camera lens
+            <select id="lens"><option value="cinema">35 mm cinematic</option><option value="landscape">24 mm landscape</option><option value="portrait">85 mm portrait · f/1.8</option></select>
+          </label>
+          <label>Atmosphere
+            <select id="weather"><option value="">Region default</option><option value="clear">Clear</option><option value="overcast">Overcast</option><option value="mist">Mist and shafts</option><option value="rain">Rain</option><option value="snow">Snow</option><option value="dust">Wind and dust</option></select>
+          </label>
+          <button id="begin" class="start" type="submit">Begin the journey</button>
+          <button id="restart-story" type="button" hidden>Restart story</button>
+          <p class="small">Explore Pokhara by car or on foot. Cycle camera with C, weather with M and hide the HUD with H.</p>
+        </form>
+      </section>
+    <a href="./data/city/ASSET-CREDITS.txt" target="_blank" rel="noopener" class="asset-credits">Asset credits</a>
+    </main>
+    <section id="loading" hidden aria-live="polite">
+      <strong id="loading-title">Preparing the landscape</strong>
+      <p id="loading-text">Reading terrain data…</p>
+      <progress id="progress" max="1" value="0"></progress>
+      <button id="retry" class="start" hidden>Return to menu</button>
+    </section>
+    <div id="hud" hidden>
+      <div class="hudbox"><strong id="destination"></strong><small id="desktop-hint" class="desktop-hint">WASD move · Q/E altitude · Shift boost · drag to look</small><small id="mode-label">World preview</small><div id="walk-objective" hidden style="margin-top:10px;max-width:240px"><span id="route-thread" hidden></span><strong id="objective"></strong><small id="distance"></small><small id="journal"></small></div></div>
+      <div id="hud-actions"><button id="atlas-toggle" class="hudbox" hidden>Satellite map</button><button id="camera-cycle" class="hudbox" hidden>35 mm chase</button><button id="light-cycle" class="hudbox" hidden>Morning</button><button id="clean-view" class="hudbox">Hide HUD</button><button id="weather-cycle" class="hudbox">Weather</button><button id="sound-toggle" class="hudbox">Sound on</button><button id="back">Menu</button></div>
+    </div>
+    <section id="city-hud" hidden><div class="city-map-shell"><canvas id="city-map" width="220" height="220" aria-label="Local road map"></canvas><div id="city-street"></div><div id="route-status" aria-live="polite"></div></div><div class="city-driving"><div class="city-instruments"><span id="city-speed">0 km/h</span><span id="city-gear" aria-label="Gear">1</span></div><div id="city-revs" role="presentation"></div><small id="city-status"></small><button id="city-action">Exit car [F]</button></div></section>
+    <section id="city-atlas" hidden aria-label="Pokhara satellite atlas">
+      <article><header><div><strong>Pokhara · satellite atlas</strong><small>Real terrain imagery and mapped streets</small></div><button id="atlas-close">Close</button></header>
+      <canvas id="atlas-map" width="720" height="720" aria-label="Satellite map of Pokhara and Phewa Lake"></canvas>
+      <label>Mark a real location <select id="atlas-destination"><option value="-1">None</option></select></label>
+      <p>Waypoint shows straight-line distance, not a calculated driving route. Buildings are reconstructed footprints, not photographic scans.</p>
+      <small id="satellite-date">Bundled imagery snapshot · not live satellite coverage</small>
+      <small id="building-date">Mapped building footprints; missing heights and façades are inferred.</small><div class="atlas-references"><a href="https://www.google.com/maps/@28.2225,83.9465,14z" target="_blank" rel="noopener noreferrer">Google Maps</a><a href="https://earth.google.com/web/" target="_blank" rel="noopener noreferrer">Google Earth</a><a href="https://browser.dataspace.copernicus.eu/" target="_blank" rel="noopener noreferrer">Copernicus Browser</a></div>
+      <small>Map data © OpenStreetMap contributors · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">ODbL attribution</a></small></article>
+    </section>
+    <div id="navigation"><span id="compass" hidden aria-label="Direction to recipient">▲</span><button id="interact" hidden>Deliver letter [E]</button></div>
+    <section id="dialogue" hidden role="dialog" aria-modal="true" aria-labelledby="dialogue-title"><article><span id="dialogue-speaker"></span><h2 id="dialogue-title"></h2><p id="dialogue-body"></p><div id="dialogue-actions"></div></article></section>
+    <div id="touch" hidden aria-label="Camera controls">
+      <div class="dpad">
+        <button data-key="KeyW" aria-label="Forward">↑</button><button data-key="KeyA" aria-label="Left">←</button><button data-key="KeyS" aria-label="Backward">↓</button><button data-key="KeyD" aria-label="Right">→</button>
+      </div>
+      <div class="vertical" id="flight-controls"><button data-key="KeyE" aria-label="Climb">+</button><button data-key="KeyQ" aria-label="Descend">−</button></div>
+      <div class="vertical" id="drive-control" hidden><button data-key="Space" aria-label="Brake">Brake</button><button data-key="ShiftLeft" aria-label="Handbrake">Drift</button></div><div class="vertical" id="run-control" hidden><button data-key="ShiftLeft" aria-label="Jog">Run</button></div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

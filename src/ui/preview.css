@@ -1,0 +1,89 @@
+*{box-sizing:border-box}
+:root{font-family:system-ui,sans-serif;color:#f5eee1;color-scheme:dark;background:#101c1d}
+html,body{margin:0;width:100%;height:100%;overflow:hidden}
+button,select{font:inherit}
+button{cursor:pointer}
+button:focus-visible,select:focus-visible{outline:2px solid #dfc395;outline-offset:4px}
+[hidden]{display:none!important}
+#view{display:block;width:100vw;height:100dvh;touch-action:none}
+#menu{position:absolute;inset:0;display:grid;place-items:center;padding:24px;overflow:auto;background:radial-gradient(ellipse at 80% 0%,#314947 0%,#172627 45%,#101819 100%)}
+.panel{width:min(920px,100%);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,64px);align-items:center;padding:clamp(20px,5vw,64px);border:1px solid #b5baaa39;background:#132021d9;box-shadow:0 20px 90px #0007}
+.brand{font:clamp(48px,9vw,112px)/.95 Georgia,serif;letter-spacing:-.07em;margin:0;color:#f7e3c2}
+.nepali{font-size:20px;color:#d5bb8b;letter-spacing:.12em;margin:0 0 20px}
+.intro{color:#bac6bf;font-size:16px;line-height:1.65;max-width:340px}
+.preview{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:#a7b6ad}
+.fields{display:grid;gap:14px}
+label{display:grid;gap:5px;font-size:13px;color:#bdc9c0}
+select{width:100%;padding:14px 12px;border:1px solid #a8b5a64d;background:#20302f;color:#f5eee1;border-radius:5px}
+.start{border:0;background:#e5c795;color:#172221;padding:15px 18px;font-weight:650;border-radius:5px}
+.start:hover{background:#f2dab5}
+.small{font-size:12px;line-height:1.6;color:#adbbb3;margin:0}
+#loading{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#142323;padding:24px}
+#loading strong{font:32px Georgia,serif}
+#loading progress{width:min(330px,80vw);accent-color:#e5c795}
+#loading p{max-width:340px;color:#bdc9c0}
+#hud{position:absolute;top:max(14px,env(safe-area-inset-top));left:14px;right:14px;display:flex;justify-content:space-between;gap:8px;align-items:start;pointer-events:none}
+.hudbox,#back{background:#111d1ee0;color:#f5eee1;padding:10px 14px;border:1px solid #c0cebc45;border-radius:5px}
+.hudbox small{display:block;margin-top:3px;color:#d5d9cd}
+#back{pointer-events:auto}
+#touch{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:18px;right:18px;display:none;justify-content:space-between;align-items:end;pointer-events:none}
+#touch button{width:48px;height:48px;pointer-events:auto;touch-action:none;border:1px solid #fff5;background:#152727bb;color:white;border-radius:9px;font-size:22px;user-select:none}
+.dpad{display:grid;grid-template-columns:repeat(3,48px);gap:4px}.dpad button:first-child{grid-column:2}.dpad button:nth-child(2){grid-column:1}.vertical{display:grid;gap:5px}
+@media(pointer:coarse){#touch:not([hidden]){display:flex}.desktop-hint{display:none}}
+@media(max-width:640px){.panel{grid-template-columns:1fr;gap:24px;padding:24px}.brand{font-size:64px}.nepali{margin-bottom:10px}#menu{align-items:center;padding:12px}.intro{margin:10px 0}.hudbox{max-width:74vw}}
+
+/* Postal journal is a compact readable overlay, separate from the world. */
+#route-thread{display:inline-block;width:7px;height:16px;vertical-align:text-bottom;margin-right:7px;border-radius:1px}
+#navigation{position:absolute;left:50%;bottom:10%;transform:translateX(-50%);display:grid;justify-items:center;gap:10px;pointer-events:none}
+#compass{font-size:24px;color:#ead3a0;filter:drop-shadow(0 1px 3px #000);line-height:1.2}
+#interact{pointer-events:auto;background:#e8d1a6;color:#29251c;border:1px solid #e9d6ad;padding:12px 22px;font-weight:700;border-radius:3px;box-shadow:0 4px 18px #0005}
+#dialogue{position:absolute;inset:0;z-index:8;background:linear-gradient(0deg,#101917e8 0%,#14232382 45%,#14232333 100%);display:grid;place-items:end center;overflow:auto;padding:24px}
+#dialogue article{width:min(680px,100%);max-height:88dvh;overflow:auto;background:#e9e0cc;color:#2d352d;border:1px solid #b4a98b;padding:clamp(20px,4vw,36px);box-shadow:0 16px 60px #0008;border-top:4px solid #718a77;border-radius:2px}
+#dialogue-speaker{font-size:13px;font-weight:700;color:#656b59}
+#dialogue-title{font-family:Georgia,serif;color:#202e29;font-size:30px;margin:8px 0 14px}
+#dialogue-body{font:17px/1.65 Georgia,serif;white-space:pre-wrap;margin:0 0 20px}
+#dialogue-actions{display:grid;gap:8px}
+#dialogue-actions button,#restart-story{padding:12px 15px;border-radius:2px;border:1px solid #9b9d83;background:#30463c;color:#f7ecd7;text-align:left}
+#dialogue-actions button:hover{background:#4e6651}
+#restart-story{text-align:center;background:transparent;border-color:#829389}
+select:disabled{opacity:.55}
+@media(pointer:coarse){#navigation{bottom:24%}}
+@media(max-width:640px){#dialogue{padding:12px;place-items:center}#dialogue-body{font-size:16px}#dialogue-title{font-size:24px}}
+
+#city-hud{position:absolute;inset:0;z-index:2;pointer-events:none}
+.city-map-shell{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));display:grid;justify-items:start;gap:6px}
+#city-map{width:clamp(126px,17vw,190px);height:auto;border-radius:50%;outline:1px solid #d4d9ce65;box-shadow:0 4px 25px #0008}
+#city-street{font-size:14px;font-weight:600;color:#f4f1e6;background:#0f1918bc;padding:6px 10px;max-width:220px}
+.city-driving{position:absolute;right:18px;bottom:18px;text-align:right;display:grid;gap:6px;background:#101c1cbd;padding:12px 16px;min-width:170px;border-left:3px solid #abc5be}
+#city-speed{font-size:32px;font-weight:700;font-variant-numeric:tabular-nums;color:#fff}
+#city-status{font-size:13px;color:#cbd2c9}
+#city-action{pointer-events:auto;background:#d7dfd3;color:#182c28;border:0;padding:9px 13px;font-weight:650}
+@media(pointer:coarse){.city-driving{bottom:116px}.city-map-shell{bottom:116px}#city-status{display:none}}
+@media(max-width:600px){#city-speed{font-size:24px}.city-driving{padding:8px}.city-map-shell{left:10px}}
+
+#hud-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px;pointer-events:auto;max-width:min(62vw,520px)}
+#hud-actions button{font-size:12px;padding:8px 11px;background:#101819c7;border-color:#ffffff25}
+.clean-view #hud>.hudbox,.clean-view #city-hud,.clean-view #navigation,.clean-view #touch{visibility:hidden}
+.clean-view #hud-actions>button:not(#clean-view){display:none}
+.clean-view #clean-view{opacity:.38}
+#city-status{display:none}
+.city-driving{background:linear-gradient(90deg,transparent,#101719d0);border-left:0;min-width:126px;padding:9px 12px}
+#city-action{background:#101719dc;color:#e6e7e0;font-size:12px;border:1px solid #ffffff35;padding:7px 10px}
+#city-map{width:clamp(112px,14vw,163px);box-shadow:0 2px 16px #0008}
+@media(max-width:650px){#hud-actions{max-width:58vw}#hud-actions button{font-size:11px;padding:6px 8px}.hudbox{padding:8px;max-width:40vw}.desktop-hint{display:none}}
+
+#route-status:not(:empty){font-size:12px;background:#101819cf;color:#ffe1a5;max-width:215px;padding:6px 8px}
+#city-atlas{position:absolute;inset:0;z-index:9;display:grid;place-items:center;background:#0b1519df;padding:12px;overflow:auto}
+#city-atlas article{width:min(560px,100%);display:grid;gap:9px;padding:14px;background:#172429;border:1px solid #849c9b65}
+#city-atlas header{display:flex;justify-content:space-between;gap:10px;align-items:center}
+#city-atlas header small{display:block;color:#bac8be;font-size:12px;margin-top:3px}
+#atlas-map{display:block;width:min(100%,52dvh);height:auto;justify-self:center;border:1px solid #c4d5ce55;cursor:crosshair}
+#city-atlas p{margin:0;font-size:12px;color:#c7d5cc;line-height:1.5}
+#city-atlas small,#city-atlas a{color:#afcec6}
+#atlas-close{border:1px solid #a5b6aa65;background:#263c3a;color:#fff;padding:8px 14px}
+
+.atlas-references{display:flex;flex-wrap:wrap;gap:12px;font-size:13px}
+
+.city-instruments{display:flex;align-items:baseline;gap:14px}.city-instruments #city-speed{font-weight:750;letter-spacing:-1px}.city-instruments #city-gear{font-size:22px;color:#e0e9e9;font-weight:650;min-width:24px;text-align:center;border-left:1px solid #ffffff38;padding-left:10px}#city-revs{height:3px;width:100%;background:linear-gradient(90deg,#78d2d9 0,#d4ecdf 62%,#eab272 82%,#e86c51 100%);clip-path:inset(0 calc(100% - var(--rpm,12%)) 0 0);margin:4px 0 8px}#city-status{display:block;font-size:11px;max-width:240px;line-height:1.45}@media(pointer:coarse){#city-status{display:none}}
+
+#drive-control button{font-size:11px;width:52px}

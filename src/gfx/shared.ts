@@ -33,10 +33,11 @@ export const U = {
   /** xy direction, z strength, w gust. */
   uWind: u(new THREE.Vector4(1, 0, 0.3, 0)),
   uSnow: u(0),
+  uWetness: u(0),
 }
 
 export const BASE_GLSL = /* glsl */ `
-uniform float uTime, uSnow;
+uniform float uTime, uSnow, uWetness;
 uniform vec3 uCam, uSunDir, uSunE, uAmbient, uHazeCol, uMap, uBellCol;
 uniform vec4 uHaze, uLampRect, uBell, uWind;
 uniform sampler2D uSkyLut, uNoise, uSunMap, uLamp;

@@ -1,55 +1,60 @@
-# Handoff: Hulaki
+# Hulaki — development handoff
 
-A five-chapter 3D story game set in real Nepal, for the browser. Written 30 December 2026.
-Work is paused. It is not playable yet and not on Vercel.
+Updated 31 December 2026. The original five-chapter game is now a compact browser-delivery campaign and public hosted preview. Source integration is on the development branch; the existing main branch has not been overwritten.
 
-Read next: [notes.md](specs/001-hulaki-game/notes.md) has the design, data formats, real coordinates, known problems and the full story script. [spec.md](specs/001-hulaki-game/spec.md) has the requirements.
+## Play
 
-## Run it
+Hosted preview: https://hulaki-nepal-world.coiledlodge32.chatgpt.site
 
+Development:
 ```
-npm install
+npm ci
+npm run test
+npm run build
 npm run dev
 ```
 
-Open `http://localhost:5199/?fly=phewa&at=226,-2632,3,180,-8&t=2026-10-29T08:30&steady`. This is a free camera (click, then WASD, Shift for speed). Opening the page without `?fly=` shows an empty screen, because there is no title screen yet.
+Choose Urban free roam (drive in Pokhara, F to exit/re-enter, Space to brake, C to cycle camera, H to hide HUD). Choose Story mode (five letter deliveries, local save), Free walking (choose any region), or Free camera (landscape inspection). WASD / arrows walk; Shift jogs; drag orbits; E delivers the letter when close; B rings the postal bell; M changes weather. On touch devices use the on-screen movement and delivery controls.
 
-## State
+## Current implementation
 
-| Part | State |
-|---|---|
-| Map data for all five places | Baked, in `public/data` |
-| 13 characters and 10 movement clips | Baked, not loaded by the game yet |
-| Land, sky, houses, post effects | Working, seen only at Phewa |
-| Water, trees, grass, props, landmarks | Not started in the renderer |
-| Player, boat, glider, chapters, UI, sound | Not started |
-| Tests, CI, README, Vercel | Not started |
-| `plan.md`, `tasks.md` | Not written |
+- Five genuinely mapped Himalayan/Nepal regions, terrain and road/footpath data, house footprints, regional time and weather.
+- Original textured skinned Nisha model, animation, walking, jogging, terrain height and basic environment collision.
+- Five short campaign chapters with the original letters, recipient models in the first four, choices, replies, local resume and end credits narrative. Free walking is independent of campaign progress.
+- Procedural and instanced architecture kit geometry (windows, doors, shutters, roof tanks, firewood, poles, laundry, solar panels); approximate original geometric interpretations of real Nepal landmarks, regional prayer flags, pots, benches, street lighting fixtures, ground cover, trees and stones.
+- Shared PBR lighting, normal maps, weathering, directional shadow mapping, mapped water, particles, bloom, AO, volumetric haze, temporal antialiasing and color grading. WebGL 2, not Unreal Engine 5, Nanite or Lumen. Dynamic resolution adapts to performance.
+- Original synthesized wind, footstep, bell, engine RPM, road tire and rain sound effects.
+- Satellite atlas uses the retained real Pokhara terrain imagery, mapped road centerlines and nine verified location names/coordinates from the bundled OSM snapshot (including Hallan Chowk, Ratna Mandir, Taal Barahi Temple Island, World Peace Pagoda). Mark a waypoint from the map; distance is straight-line only. Actual footprint geometry honors mapped height and level tags where present. Missing roof, façade and height details are inferred rather than surveyed. Added instanced balconies and shop awnings along mapped footprints. No proprietary street-view images or 3D scans are copied.
+- Original city sandbox with vehicle controls, traffic, animated pedestrians, real road centerlines, road surfacing, signage and minimap. Three live camera modes (35 mm chase, shoulder, 24 mm dashboard/body camera); weather/time controls and a capture HUD toggle.
+- Self-contained, tileable PBR road textures generated deterministically from aggregate and fissure height fields, with normal and roughness maps; optional CC0 Poly Haven material remains a build enhancement. Wetness varies roughness, darkening and reflectivity. ACES fitted color curve, existing AO/bloom/fog, subtle optical effects. Skin material uses an approximate warm backlight and micro-roughness, not a full subsurface-scattering renderer. No external audio or microphone permissions.
+- GitHub workflows build and test the package, plus regional browser smoke tests. The latest smoke workflow tests real movement in the first region and stages the player near each recipient to test letter UI and local progress; this is not a full human playthrough.
 
-Speed at Phewa: about 21 ms a frame at 1280 x 960 on an integrated Radeon. The type check passed on 26 December.
+## Remaining work
 
-## Where things are
+The compact five-chapter version does not yet implement the original spec's entire mission chain: glider, rowboat, multi-party encounters, flame game, rockfall puzzle, stamina, photo album or fully simulated vehicles and traffic (the original city sandbox is functional but still a simplified model). Landmark meshes are approximate handmade geometry, not licensed photogrammetry/scan assets. Better animations, curated high-resolution local assets, collision geometry, traffic AI and performance optimization for low-end phones remain. The game is browser-hosted, not approved or published as a YouTube Playable. No third-party ad code is injected.
 
-- `src/core`: engine loop, height lookups, maths
-- `src/gfx`: sky, shared shader code, textures, post effects
-- `src/world`: places, terrain, houses, and the worker that builds the ground
-- `src/dev.ts`: the free camera
-- `tools` and `.github/workflows`: `bake.yml` makes the maps, `cast.yml` makes the people (about 14 minutes)
+Original detailed narrative, coordinates, credits and data formats: [notes.md](specs/001-hulaki-game/notes.md). Original requirements: [spec.md](specs/001-hulaki-game/spec.md).
 
-## Next steps
+Keep heavy baking and tests on GitHub Actions. Use redistributable licensed assets and retain their credits. Never commit tokens or secrets. Public hosting is separate from GitHub repository visibility.
 
-1. Write `plan.md` and `tasks.md`.
-2. Fix what the first look showed (listed in `notes.md`): grey picture, smooth middle distance, coarse Machhapuchhre, dotted terraces, and the characters' hair, skin, teeth and skirts.
-3. Open the other four places and check them.
-4. Add water, plants, grass, props and landmarks.
-5. Add people, movement, boat and glider, then the five chapters, UI and sound.
-6. Add tests, CI and the README with credits, play through every chapter, and deploy to Vercel.
+## Surface rendering and data provenance
+- Road strips follow the existing mapped centerlines, subdivided along and across their width to match terrain; layered wet clearcoat, normal and roughness maps.
+- Terrain uses DEM vertex displacement plus a small visual-only relief field away from roads and the player. Continuous triplanar slope masking replaces temporal dithering, with snow preferentially on shallower slopes. Khardung La, Ladakh, is a separate region not present in this Nepal build.
+- The largest mapped lake receives a lower-resolution mirrored-camera planar reflection on balanced/high; low quality retains the analytical sky reflection. Weather-aware HDR environment lighting remains procedural rather than a photographed HDRI.
+- Optional open satellite refresh: tools/refresh-sentinel.py queries recent Copernicus Sentinel-2 L2A scenes via Earth Search, checks full bounding box and scene classification, and produces date/provenance plus a 10 m-resolution atlas overlay. It does not modify building geometry or collision data. Failure preserves the bundled atlas. Run the Refresh open satellite atlas workflow independently, or build a new preview package to attempt a refresh. Satellite scenes are periodic observations, not continuous live coverage. Google Earth/Maps and Copernicus Browser are external reference links; no proprietary Google tiles are extracted or redistributed. Building elevations and facades are still approximated when map tags don't provide them.
 
-## Rules
+- The verified recent Sentinel image is also sampled as near-terrain albedo; DEM and collision heights stay unchanged. Optional Overpass refresh matches current tagged building height, levels, roof and materials to existing real footprints by centroid and area (no fake tags). The build records matched counts and timestamp, and preserves the bundled map on failure.
 
-- Keep heavy downloads and baking in GitHub Actions.
-- Use free services only, and only content whose licence allows it, with credit.
-- No AI attribution in commits or pull requests.
-- The repo is private. Ask the owner before making it public.
-- Aim for 30 frames a second or better on integrated graphics at 1080p.
-- `patch` is a reserved word in GLSL ES 3, and a fragment shader can use 16 textures at most.
+## R1 driving revision
+- Fixed 120 Hz vehicle integration, speed-dependent steering, automatic gears and RPM, service brake, handbrake slide, reverse, wet traction, road-boundary and traffic checks.
+- Original sculpted touring coupé, clearcoated paint, layered glazing, detailed wheels, wheel height sampling, separate brake/reverse lights, chassis acceleration and cornering load transfer.
+- Follow-camera yaw damping, speed-responsive lens, compact gear/rev display, touch braking, RPM and slip-driven audio. All geometry and dynamics are original; not an Asphalt reproduction. Browser performance and realism remain constrained by asset and device budgets.
+- Verify using the existing browser smoke test plus the new deterministic dynamics unit tests.
+
+## Grounded city and vehicle revision
+- Replaces the player vehicle with the pinned Car Concept glTF (Eric Chadwick / Darmstadt Graphics Group GmbH, CC BY 4.0); credits in menu and bundled text. Wheel transforms are independently animated; original procedural car remains emergency runtime fallback. Release build refuses to omit the licensed model.
+- Fixes failed road texture downloads via direct Poly Haven CDN and API fallback. Continuous road joins, actual lane marking distances, sidewalk geometry, utility cables, street furniture and road-contact shadow are generated locally.
+- Two-axle lateral tyre forces, ground grade/off-road rolling resistance, footprint-polygon collision and controlled rebound, real wheel contact, bounded tyre marks/dust/spray; no arbitrary fence at road edges. Building exteriors and terrain use mapped footprints, but their facade designs are procedural approximations.
+- Dedicated driving browser QA checks actual detailed model load, movement, brake, cameras and enter/exit; unit tests cover corner collisions. Public preview remains a browser-scale original game, not a recreation of a commercial title.
+
+Visual QA passed and showed shadow acne/banding. Follow-up corrects the shadow bias sign for reversed-depth rendering and slightly softens the vehicle paint highlights.
