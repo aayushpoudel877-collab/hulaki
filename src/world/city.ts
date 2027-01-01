@@ -3,6 +3,9 @@ import type { World } from './world'
 import { Roads,Streets,isDriveRoad,type Road } from './streets'
 import { Vehicle } from './vehicle'
 import { initialDrive,advanceDrive } from './drive-physics'
+import { CollisionField } from './collision-field'
+import { DriveEffects } from './drive-effects'
+import { MeshBuilder,detailMaterial } from './architecture'
 import { Person } from './person'
 import { pbr } from '../gfx/shared'
 import { REAL_PLACES, satelliteDraw } from './real-map'
@@ -27,6 +30,10 @@ type Ped={person:Person;route:Path;d:number;dir:number}
 
 export class City {
   readonly roads:Roads
+  private obstacles:CollisionField
+  private effects:DriveEffects
+  private contactHeight(x:number,z:number){const r=this.roads.nearest(x,z);return this.w.ground.height(x,z)+(r.segment&&r.dist<r.segment.w*.49?.075:0)}
+  private doorTimer=0
   readonly streets:Streets
   readonly player=new Vehicle(0x284758)
   readonly avatar:Person
@@ -67,12 +74,26 @@ export class City {
   private constructor(private w:World,avatar:Person){
     this.avatar=avatar
     this.roads=new Roads(w);this.streets=new Streets(w,this.roads)
+    this.obstacles=new CollisionField([...w.data.footprints,...w.data.ponds.map(p=>p.p)]);this.effects=new DriveEffects(w)
     const spawn=w.id==='bhaktapur'?[87.8,47.5]:[1191.4,695.3]
     const near=this.roads.nearest(spawn[0],spawn[1])
     const dx=near.dz>0?-near.dx:near.dx,dz=near.dz>0?-near.dz:near.dz
     this.heading=Math.atan2(dx,dz);this.dynamics=initialDrive(this.heading);this.camYaw=this.heading
-    const x=near.x+dz*1.15,z=near.z-dx*1.15
-    this.pos.set(x,w.ground.height(x,z),z);this.foot.copy(this.pos)
+    let x=near.x+dz*1.15,z=near.z-dx*1.15
+    let best=Infinity
+    for(const r of this.roads.segments){
+      const l=Math.hypot(r.bx-r.ax,r.bz-r.az),vx=(r.bx-r.ax)/l,vz=(r.bz-r.az)/l
+      if(l<3||Math.hypot(r.ax-spawn[0],r.az-spawn[1])>140)continue
+      for(const t of [.20,.40,.60,.80])for(const sign of [-1,1]){
+        const side=Math.min(r.w*.20,1.20)*sign,xx=r.ax+(r.bx-r.ax)*t+vz*side,zz=r.az+(r.bz-r.az)*t-vx*side,yaw=Math.atan2(vx*sign,vz*sign)
+        const dist=Math.hypot(xx-spawn[0],zz-spawn[1]);if(dist>=best||this.obstacles.hits(xx,zz,yaw))continue
+        const ahead=this.roads.nearest(xx+Math.sin(yaw)*5,zz+Math.cos(yaw)*5)
+        if(!ahead.segment||ahead.dist>ahead.segment.w*.45||this.obstacles.hits(xx+Math.sin(yaw)*4,zz+Math.cos(yaw)*4,yaw))continue
+        best=dist;x=xx;z=zz;this.heading=yaw
+      }
+    }
+    this.dynamics=initialDrive(this.heading);this.camYaw=this.heading
+    this.pos.set(x,this.contactHeight(x,z),z);this.foot.copy(this.pos)
     this.player.pose(x,this.pos.y+.025,z,this.heading,0,0,0)
     this.avatar.group.visible=false;w.group.add(this.player.group,this.avatar.group)
     this.streets.update(x,z)
@@ -94,7 +115,7 @@ export class City {
 
   static async create(w:World,base:string){
     const c=new City(w,await Person.load(base))
-    await c.streets.loadTextures(base)
+    await Promise.all([c.streets.loadTextures(base),c.player.loadDetailed(base)])
     if(w.id==='phewa'){
       const root=base+'data/phewa/',status=document.getElementById('satellite-date')!
       const original=new Image();original.onload=()=>{if(!c.satellite){c.satellite=original;c.drawAtlas()}};original.src=root+'near.webp'
@@ -185,25 +206,24 @@ export class City {
   toggle(){
     if(this.driving){
       if(Math.abs(this.speed)>1.2)return
-      this.speed=0;this.dynamics=initialDrive(this.heading);this.accumulator=0;this.driving=false
+      this.speed=0;this.dynamics=initialDrive(this.heading);this.accumulator=0;this.driving=false;this.player.setDoor(true);this.doorTimer=.85
       this.foot.set(this.pos.x-Math.cos(this.heading)*1.35,this.pos.y,this.pos.z+Math.sin(this.heading)*1.35)
       this.foot.y=this.w.ground.height(this.foot.x,this.foot.z)
       this.avatar.group.visible=true;this.avatar.group.position.copy(this.foot);this.avatar.group.rotation.y=this.heading
     }else if(Math.hypot(this.foot.x-this.pos.x,this.foot.z-this.pos.z)<3.5){
-      this.driving=true;this.avatar.group.visible=false
+      this.driving=true;this.avatar.group.visible=false;this.player.setDoor(false);this.doorTimer=0
     }
     this.camReady=false;this.w.e.post.cut()
   }
   private safe(x:number,z:number,margin:number){
     const limit=this.w.data.meta.near/2-4
     if(Math.max(Math.abs(x),Math.abs(z))>limit)return false
-    if(this.w.ground.at(x,z,3)>.39&&this.w.ground.at(x,z,1)<.34)return false
-    const r=this.roads.nearest(x,z,0)
-    if(margin>0&&(!r.segment||r.dist>r.segment.w*.5+margin))return false
+    if(margin===0&&this.obstacles.hits(x,z,0,.26,.26))return false
     return true
   }
   update(dt:number,keys:Set<string>,cam:THREE.PerspectiveCamera,orbit:number,pitch:number,wet=0){
     const g=this.w.ground
+    if(this.doorTimer>0){this.doorTimer-=dt;if(this.doorTimer<=0)this.player.setDoor(false)}this.player.animateDoor(dt)
     if(!this.atlas.hidden)keys=new Set<string>()
     if(this.driving){
       const throttle=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'))
@@ -214,24 +234,35 @@ export class City {
       let travel=0
       while(this.accumulator>=step){
         this.accumulator-=step
-        const oldYaw=d.yaw
-        const {dx,dz}=advanceDrive(d,{throttle,turn,brake,handbrake,wet},step)
+        const oldYaw=d.yaw,priorSpeed=d.speed
+        const road=this.roads.nearest(this.pos.x,this.pos.z),surface=road.segment&&road.dist<road.segment.w*.51?1:.57
+        const [sx,sz]=g.slope(this.pos.x,this.pos.z,1.15),grade=sx*Math.sin(d.yaw)+sz*Math.cos(d.yaw)
+        const {dx,dz}=advanceDrive(d,{throttle,turn,brake,handbrake,wet,surface,grade},step)
         const nx=this.pos.x+dx,nz=this.pos.z+dz
-        const blocked=this.traffic.some(t=>{const p=t.vehicle.group.position;return Math.hypot(p.x-nx,p.z-nz)<2.25})
-        if(this.safe(nx,nz,1.9)&&!blocked&&Math.abs(g.height(nx,nz)-g.height(this.pos.x,this.pos.z))<.18+Math.hypot(dx,dz)*1.2){
+        const clear=(x:number,z:number,yaw:number)=>{
+          if(!this.safe(x,z,1)||this.obstacles.hits(x,z,yaw))return false
+          if(Math.abs(g.height(x,z)-g.height(this.pos.x,this.pos.z))>.20+Math.hypot(dx,dz)*1.3)return false
+          const cs=Math.cos(yaw),sn=Math.sin(yaw)
+          return !this.traffic.some(t=>{const p=t.vehicle.group.position,rx=p.x-x,rz=p.z-z;return Math.abs(rx*cs-rz*sn)<1.55&&Math.abs(rx*sn+rz*cs)<3.25})
+        }
+        if(clear(nx,nz,d.yaw)){
           this.pos.x=nx;this.pos.z=nz;travel+=d.speed*step
         }else{
-          this.impact=Math.max(this.impact,Math.min(.12,Math.abs(d.speed)*.007));d.speed*=.64;d.side*=.4;d.yawRate*=.6
-          // Steering while blocked must not spin the car in place.
-          d.yaw=oldYaw+(d.yaw-oldYaw)*.25
+          const magnitude=Math.abs(priorSpeed)
+          this.impact=Math.max(this.impact,Math.min(.27,magnitude*.014))
+          const canX=clear(nx,this.pos.z,oldYaw),canZ=clear(this.pos.x,nz,oldYaw)
+          if(canX&&Math.abs(dx)>.004){this.pos.x=nx;d.speed*=.78}
+          else if(canZ&&Math.abs(dz)>.004){this.pos.z=nz;d.speed*=.78}
+          else d.speed=magnitude>3?-priorSpeed*.13:0
+          d.side*=.36;d.yawRate*=.45;d.yaw=oldYaw
         }
       }
       this.speed=d.speed;this.heading=d.yaw
-      this.pos.y=g.height(this.pos.x,this.pos.z)
+      this.pos.y=this.contactHeight(this.pos.x,this.pos.z)
       const off:number[]=[]
       const sn=Math.sin(d.yaw),cs=Math.cos(d.yaw)
       for(const z of [-1.34,1.36])for(const x of [-.91,.91]){
-        off.push(THREE.MathUtils.clamp(g.height(this.pos.x+x*cs+z*sn,this.pos.z-x*sn+z*cs)-this.pos.y,-.13,.13))
+        off.push(THREE.MathUtils.clamp(this.contactHeight(this.pos.x+x*cs+z*sn,this.pos.z-x*sn+z*cs)-this.pos.y,-.13,.13))
       }
       const lp=1-Math.exp(-dt*7)
       const targetRoll=THREE.MathUtils.clamp(-d.yawRate*d.speed*.020+(off[0]+off[2]-off[1]-off[3])*.16,-.14,.14)
@@ -239,7 +270,8 @@ export class City {
       this.bodyRoll=THREE.MathUtils.lerp(this.bodyRoll,targetRoll,lp);this.bodyPitch=THREE.MathUtils.lerp(this.bodyPitch,targetPitch,lp)
       this.ride=THREE.MathUtils.lerp(this.ride,off.reduce((a,b)=>a+b,0)/4,lp)
       this.impact*=Math.exp(-dt*7)
-      this.player.pose(this.pos.x,this.pos.y+.025,this.pos.z,this.heading,d.steer,this.bodyRoll,travel,this.bodyPitch,this.ride,brake||d.accel<-2,d.gear<0,off)
+      this.player.pose(this.pos.x,this.pos.y+.006,this.pos.z,this.heading,d.steer,this.bodyRoll,travel,this.bodyPitch,this.ride,brake||d.accel<-2,d.gear<0,off)
+      const road=this.roads.nearest(this.pos.x,this.pos.z);this.effects.update(dt,this.pos,d.yaw,d.speed,d.slip,wet,!!road.segment&&road.dist<road.segment.w*.5,brake||handbrake)
     }else{
       const a=this.heading+orbit
       const f=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'))
@@ -253,6 +285,7 @@ export class City {
       this.avatar.group.position.copy(this.foot)
       if(len>.01){const a=Math.atan2(this.move.x,this.move.z);this.avatar.group.rotation.y+=angleDifference(a,this.avatar.group.rotation.y)*Math.min(1,dt*10)}
       this.avatar.animate(dt,len>.01?(speed>2?'jog':'walk'):'idle',len>.01?speed:0)
+      this.effects.update(dt,this.pos,this.heading,0,0,wet,true,false)
     }
     for(const t of this.traffic){
       const p=t.vehicle.group.position,slow=Math.hypot(p.x-this.pos.x,p.z-this.pos.z)<7?.14:1
@@ -260,7 +293,7 @@ export class City {
       if(t.d<0||t.d>t.route.length){t.dir*=-1;t.d=THREE.MathUtils.clamp(t.d,0,t.route.length)}
       const s=sample(t.route,t.d,t.dir,Math.min(1.6,t.route.road.w*.22))
       t.yaw+=angleDifference(s.yaw,t.yaw)*Math.min(1,dt*6)
-      t.vehicle.pose(s.x,g.height(s.x,s.z)+.025,s.z,t.yaw,0,0,t.speed*dt*slow)
+      t.vehicle.pose(s.x,this.contactHeight(s.x,s.z)+.006,s.z,t.yaw,0,0,t.speed*dt*slow)
     }
     for(const p of this.pedestrians){
       p.d+=p.dir*dt*.86
@@ -274,8 +307,8 @@ export class City {
     const a=(this.driving&&this.cameraMode!==2?this.camYaw:this.heading)+orbit
     const fx=Math.sin(a),fz=Math.cos(a),first=this.cameraMode===2,shoulder=this.cameraMode===1
     const pace=Math.min(1,Math.abs(this.speed)/29)
-    const distance=this.driving?(shoulder?4.8:6.4+pace*1.35):(shoulder?2.6:4.5),height=this.driving?(shoulder?1.6:2.15+pace*.18):(shoulder?1.67:2.05)
-    const focal=first?24:this.driving?34-pace*7:35
+    const distance=this.driving?(shoulder?4.6:6.8+pace*1.0):(shoulder?2.6:4.5),height=this.driving?(shoulder?1.8:2.9+pace*.25):(shoulder?1.67:2.05)
+    const focal=first?24:this.driving?31-pace*4:35
     if(this.lastDriving!==this.driving||!this.camReady){cam.setFocalLength(focal);this.w.e.post.cut();this.lastDriving=this.driving}else cam.setFocalLength(THREE.MathUtils.lerp(cam.getFocalLength(),focal,1-Math.exp(-dt*3)))
     this.w.e.post.focalMm=cam.getFocalLength()
     this.bob+=dt*(this.driving?Math.abs(this.speed)*2:1.8+this.footSpeed*4)
@@ -283,9 +316,9 @@ export class City {
     this.avatar.group.visible=!this.driving&&!first
     this.w.e.post.motion=this.driving?Math.min(.005,Math.abs(this.speed)*.00017):first?Math.min(.0015,this.footSpeed*.0006):0
     this.w.e.post.focusAt=this.driving?8:4
-    this.w.e.post.focus=first?0:this.w.e.quality==='high'?.30:0
+    this.w.e.post.focus=0;this.w.e.post.grain=.003;this.w.e.post.sharpness=.16
     let back=distance
-    for(;back>1.4;back-=.5){if(g.at(focus.x-fx*back,focus.z-fz*back,3)<.36)break}
+    for(;back>1.4;back-=.5){if(!this.obstacles.hits(focus.x-fx*back,focus.z-fz*back,0,.35,.35))break}
     this.cameraPosition.set(focus.x-fx*back+Math.cos(a)*(shoulder?.65:0),focus.y+height+Math.max(-.4,Math.min(1.8,-pitch*2.5)),focus.z-fz*back-Math.sin(a)*(shoulder?.65:0))
     if(first)this.cameraPosition.set(focus.x+fx*(this.driving?1.45:.12),focus.y+(this.driving?1.50:1.58),focus.z+fz*(this.driving?1.45:.12))
     this.cameraPosition.y+=Math.sin(this.bob)*shake
