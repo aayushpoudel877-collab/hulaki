@@ -18,7 +18,7 @@ export function advanceDrive(s:DriveState,i:DriveInput,dt:number){
     const power=(forward?8.2:3.8)*(.87+.13*Math.sin(clamp(s.rpm/6500,0,1)*Math.PI))
     s.speed=clamp(old+i.throttle*power*dt-(old*.055+old*v*.0024)*dt,-7,37)
   }else s.speed=move(old,0,dt*(.65+v*.07+v*v*.0014))
-  if(Math.abs(s.speed)<.035)s.speed=0
+  if(Math.abs(s.speed)<.035&&(!i.throttle||i.brake||i.handbrake||opposite))s.speed=0
   const safeYaw=s.speed*Math.tan(s.steer)/2.65
   const lateralLimit=9.81*grip/Math.max(1,v)
   const desired=clamp(safeYaw,-lateralLimit,lateralLimit)
