@@ -46,7 +46,7 @@ export async function fly(q: URLSearchParams, step: (s: string, k: number) => vo
     document.getElementById('run-control')!.hidden=false
     if(story){step('Opening the letter',.98);campaign=await Campaign.create(w,walker,base,e.quality,q.has('skipintro'))}
   }
-  if(urban){step('Opening the city',.96);city=await City.create(w,base);a=0;b=0;document.getElementById('mode-label')!.textContent='Urban free roam';document.getElementById('desktop-hint')!.textContent='Drag to orbit · F enter or exit · M weather';document.getElementById('flight-controls')!.hidden=true;document.getElementById('run-control')!.hidden=true}
+  if(urban){step('Opening the city',.96);city=await City.create(w,base);a=0;b=0;document.getElementById('mode-label')!.textContent='Urban free roam';document.getElementById('desktop-hint')!.textContent='Drag to orbit · F enter or exit · M weather';document.getElementById('flight-controls')!.hidden=true;document.getElementById('run-control')!.hidden=true;document.getElementById('drive-control')!.hidden=false}
   const lens=setLens(cam,urban?'cinema':walking?'cinema':lensName(q.get('lens')))
   const fov = Number(q.get('fov'))
   if (q.has('fov') && Number.isFinite(fov)) cam.fov=THREE.MathUtils.clamp(fov,12,100)
@@ -100,7 +100,7 @@ export async function fly(q: URLSearchParams, step: (s: string, k: number) => vo
   let last = performance.now()
   const dir = new THREE.Vector3(),move = new THREE.Vector3(),right = new THREE.Vector3()
   const one = (dt: number) => {
-    if(city){city.update(dt,keys,cam,a,b);sound.vehicle(city.driving,city.speed,keys.has('KeyW'),keys.has('Space'));sound.step(dt,city.driving?0:city.footSpeed,true);sound.climate(weather.wetness);cam.updateMatrixWorld();weather.update(dt);w.update(dt,cam);e.draw(dt);return}
+    if(city){city.update(dt,keys,cam,a,b,weather.wetness);sound.vehicle(city.driving,city.speed,keys.has('KeyW')||keys.has('ArrowUp'),keys.has('Space'),city.rpm,city.slip);sound.step(dt,city.driving?0:city.footSpeed,true);sound.climate(weather.wetness);cam.updateMatrixWorld();weather.update(dt);w.update(dt,cam);e.draw(dt);return}
     if(walker){
       const ox=walker.pos.x,oz=walker.pos.z
       walker.update(dt,campaign?.paused?pausedKeys:keys,a,b);campaign?.update(dt,a);

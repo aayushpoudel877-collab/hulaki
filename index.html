@@ -54,7 +54,7 @@
       <div class="hudbox"><strong id="destination"></strong><small id="desktop-hint" class="desktop-hint">WASD move · Q/E altitude · Shift boost · drag to look</small><small id="mode-label">World preview</small><div id="walk-objective" hidden style="margin-top:10px;max-width:240px"><span id="route-thread" hidden></span><strong id="objective"></strong><small id="distance"></small><small id="journal"></small></div></div>
       <div id="hud-actions"><button id="atlas-toggle" class="hudbox" hidden>Satellite map</button><button id="camera-cycle" class="hudbox" hidden>35 mm chase</button><button id="light-cycle" class="hudbox" hidden>Morning</button><button id="clean-view" class="hudbox">Hide HUD</button><button id="weather-cycle" class="hudbox">Weather</button><button id="sound-toggle" class="hudbox">Sound on</button><button id="back">Menu</button></div>
     </div>
-    <section id="city-hud" hidden><div class="city-map-shell"><canvas id="city-map" width="220" height="220" aria-label="Local road map"></canvas><div id="city-street"></div><div id="route-status" aria-live="polite"></div></div><div class="city-driving"><span id="city-speed">0 km/h</span><small id="city-status"></small><button id="city-action">Exit car [F]</button></div></section>
+    <section id="city-hud" hidden><div class="city-map-shell"><canvas id="city-map" width="220" height="220" aria-label="Local road map"></canvas><div id="city-street"></div><div id="route-status" aria-live="polite"></div></div><div class="city-driving"><div class="city-instruments"><span id="city-speed">0 km/h</span><span id="city-gear" aria-label="Gear">1</span></div><div id="city-revs" role="presentation"></div><small id="city-status"></small><button id="city-action">Exit car [F]</button></div></section>
     <section id="city-atlas" hidden aria-label="Pokhara satellite atlas">
       <article><header><div><strong>Pokhara · satellite atlas</strong><small>Real terrain imagery and mapped streets</small></div><button id="atlas-close">Close</button></header>
       <canvas id="atlas-map" width="720" height="720" aria-label="Satellite map of Pokhara and Phewa Lake"></canvas>
@@ -71,7 +71,7 @@
         <button data-key="KeyW" aria-label="Forward">↑</button><button data-key="KeyA" aria-label="Left">←</button><button data-key="KeyS" aria-label="Backward">↓</button><button data-key="KeyD" aria-label="Right">→</button>
       </div>
       <div class="vertical" id="flight-controls"><button data-key="KeyE" aria-label="Climb">+</button><button data-key="KeyQ" aria-label="Descend">−</button></div>
-      <div class="vertical" id="run-control" hidden><button data-key="ShiftLeft" aria-label="Jog">Run</button></div>
+      <div class="vertical" id="drive-control" hidden><button data-key="Space" aria-label="Brake">Brake</button><button data-key="ShiftLeft" aria-label="Handbrake">Drift</button></div><div class="vertical" id="run-control" hidden><button data-key="ShiftLeft" aria-label="Jog">Run</button></div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

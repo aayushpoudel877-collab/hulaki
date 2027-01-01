@@ -42,13 +42,13 @@ export class WorldSound {
       rain.buffer=b;rain.loop=true;rainFilter.type='highpass';rainFilter.frequency.value=950;rainGain.gain.value=0;rain.connect(rainFilter).connect(rainGain).connect(m);rain.start()
     }catch{}
   }
-  vehicle(driving:boolean,speed:number,throttle:boolean,brake:boolean){
+  vehicle(driving:boolean,speed:number,throttle:boolean,brake:boolean,engineRpm=850,slip=0){
     const c=this.context;if(!c||!this.motor||!this.motorOvertone||!this.motorGain||!this.tireGain||!this.tireFilter)return
-    const v=Math.abs(speed),t=c.currentTime,rpm=33+v*2.3+(throttle?12:0)
+    const v=Math.abs(speed),t=c.currentTime,rpm=engineRpm/30
     this.motor.frequency.setTargetAtTime(rpm,t,.15);this.motorOvertone.frequency.setTargetAtTime(rpm*2,t,.15)
     this.motorGain.gain.setTargetAtTime(driving?(.075+Math.min(.14,v*.008)+(throttle?.065:0)):0,t,.14)
-    this.tireFilter.frequency.setTargetAtTime(310+v*40,t,.18)
-    this.tireGain.gain.setTargetAtTime(driving?Math.min(.4,v*.025)+(brake?Math.min(.14,v*.02):0):0,t,.12)
+    this.tireFilter.frequency.setTargetAtTime(280+v*32+slip*1250,t,.18)
+    this.tireGain.gain.setTargetAtTime(driving?Math.min(.23,v*.012)+slip*.20+(brake?Math.min(.09,v*.01):0):0,t,.12)
   }
   climate(wet:number){if(this.rainGain&&this.context)this.rainGain.gain.setTargetAtTime(Math.max(0,wet-.25)*.33,this.context.currentTime,.3)}
   step(dt:number,speed:number,hard:boolean){

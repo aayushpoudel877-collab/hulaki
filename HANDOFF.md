@@ -44,3 +44,9 @@ Keep heavy baking and tests on GitHub Actions. Use redistributable licensed asse
 - Optional open satellite refresh: tools/refresh-sentinel.py queries recent Copernicus Sentinel-2 L2A scenes via Earth Search, checks full bounding box and scene classification, and produces date/provenance plus a 10 m-resolution atlas overlay. It does not modify building geometry or collision data. Failure preserves the bundled atlas. Run the Refresh open satellite atlas workflow independently, or build a new preview package to attempt a refresh. Satellite scenes are periodic observations, not continuous live coverage. Google Earth/Maps and Copernicus Browser are external reference links; no proprietary Google tiles are extracted or redistributed. Building elevations and facades are still approximated when map tags don't provide them.
 
 - The verified recent Sentinel image is also sampled as near-terrain albedo; DEM and collision heights stay unchanged. Optional Overpass refresh matches current tagged building height, levels, roof and materials to existing real footprints by centroid and area (no fake tags). The build records matched counts and timestamp, and preserves the bundled map on failure.
+
+## R1 driving revision
+- Fixed 120 Hz vehicle integration, speed-dependent steering, automatic gears and RPM, service brake, handbrake slide, reverse, wet traction, road-boundary and traffic checks.
+- Original sculpted touring coupé, clearcoated paint, layered glazing, detailed wheels, wheel height sampling, separate brake/reverse lights, chassis acceleration and cornering load transfer.
+- Follow-camera yaw damping, speed-responsive lens, compact gear/rev display, touch braking, RPM and slip-driven audio. All geometry and dynamics are original; not an Asphalt reproduction. Browser performance and realism remain constrained by asset and device budgets.
+- Verify using the existing browser smoke test plus the new deterministic dynamics unit tests.

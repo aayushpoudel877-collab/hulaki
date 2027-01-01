@@ -39,6 +39,7 @@ try {
     const start=await urban.evaluate(()=>window.city.pos.toArray())
     await urban.keyboard.down('w')
     try{await urban.waitForFunction(start=>Math.hypot(window.city.pos.x-start[0],window.city.pos.z-start[2])>.35,start,{timeout:90000})}finally{await urban.keyboard.up('w')}
+    await urban.waitForFunction(()=>window.city.rpm>=850&&Number.isFinite(window.city.speed)&&document.getElementById('city-gear').textContent.length>0,{},{timeout:30000})
     await urban.keyboard.down('Space')
     try{await urban.waitForFunction(()=>Math.abs(window.city.speed)<.4,{},{timeout:60000})}finally{await urban.keyboard.up('Space')}
     await urban.keyboard.press('f')
@@ -46,7 +47,7 @@ try {
     await urban.screenshot({path:out+'/city-on-foot.png',timeout:90000})
     await urban.keyboard.press('f')
     await urban.waitForFunction(()=>window.city.driving===true,{},{timeout:30000})
-    report.push({region:'city',traffic:await urban.evaluate(()=>window.city.traffic.length),movement:true,enterExit:true,cameras:true,captureHud:true,satelliteAtlas:true,errors:urbanErrors})
+    report.push({region:'city',traffic:await urban.evaluate(()=>window.city.traffic.length),movement:true,gearAndRpm:true,enterExit:true,cameras:true,captureHud:true,satelliteAtlas:true,errors:urbanErrors})
   }catch(error){report.push({region:'city',failure:String(error),errors:urbanErrors});await urban.screenshot({path:out+'/city-failure.png',timeout:15000}).catch(()=>{})}
   finally{await urban.close()}
   for(const region of ['phewa','bhaktapur','kagbeni','langtang','khumbu']) {

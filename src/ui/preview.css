@@ -83,3 +83,7 @@ select:disabled{opacity:.55}
 #atlas-close{border:1px solid #a5b6aa65;background:#263c3a;color:#fff;padding:8px 14px}
 
 .atlas-references{display:flex;flex-wrap:wrap;gap:12px;font-size:13px}
+
+.city-instruments{display:flex;align-items:baseline;gap:14px}.city-instruments #city-speed{font-weight:750;letter-spacing:-1px}.city-instruments #city-gear{font-size:22px;color:#e0e9e9;font-weight:650;min-width:24px;text-align:center;border-left:1px solid #ffffff38;padding-left:10px}#city-revs{height:3px;width:100%;background:linear-gradient(90deg,#78d2d9 0,#d4ecdf 62%,#eab272 82%,#e86c51 100%);clip-path:inset(0 calc(100% - var(--rpm,12%)) 0 0);margin:4px 0 8px}#city-status{display:block;font-size:11px;max-width:240px;line-height:1.45}@media(pointer:coarse){#city-status{display:none}}
+
+#drive-control button{font-size:11px;width:52px}
