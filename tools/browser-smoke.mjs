@@ -27,7 +27,7 @@ try {
   try{
     await urban.goto(base+'/?fly=phewa&mode=city&q=low&steady&weather=clear',{waitUntil:'domcontentloaded'})
     await urban.locator('#city-hud').waitFor({state:'visible',timeout:180000})
-    await urban.waitForFunction(()=>window.city?.traffic?.length>0&&window.e?.r?.info.render.calls>0,{},{timeout:90000})
+    await urban.waitForFunction(()=>window.city?.traffic?.length>0&&window.city?.player?.modelReady===true&&window.e?.r?.info.render.calls>0,{},{timeout:90000})
     await urban.screenshot({path:out+'/city-driving.png',timeout:90000})
     await urban.keyboard.press('c');await urban.waitForFunction(()=>window.city.cameraMode===1,{}, {timeout:30000})
     await urban.keyboard.press('c');await urban.waitForFunction(()=>window.city.cameraMode===2,{}, {timeout:30000})
@@ -47,10 +47,10 @@ try {
     await urban.screenshot({path:out+'/city-on-foot.png',timeout:90000})
     await urban.keyboard.press('f')
     await urban.waitForFunction(()=>window.city.driving===true,{},{timeout:30000})
-    report.push({region:'city',traffic:await urban.evaluate(()=>window.city.traffic.length),movement:true,gearAndRpm:true,enterExit:true,cameras:true,captureHud:true,satelliteAtlas:true,errors:urbanErrors})
+    report.push({region:'city',traffic:await urban.evaluate(()=>window.city.traffic.length),movement:true,licensedCar:true,gearAndRpm:true,enterExit:true,cameras:true,captureHud:true,satelliteAtlas:true,errors:urbanErrors})
   }catch(error){report.push({region:'city',failure:String(error),errors:urbanErrors});await urban.screenshot({path:out+'/city-failure.png',timeout:15000}).catch(()=>{})}
   finally{await urban.close()}
-  for(const region of ['phewa','bhaktapur','kagbeni','langtang','khumbu']) {
+  for(const region of (process.argv.includes('--city-only')?[]:['phewa','bhaktapur','kagbeni','langtang','khumbu'])) {
     const p=await browser.newPage({viewport:{width:960,height:540}})
     const errors=[]
     p.on('pageerror',err=>errors.push(err.message))

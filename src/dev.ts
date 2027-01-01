@@ -29,6 +29,7 @@ export async function fly(q: URLSearchParams, step: (s: string, k: number) => vo
   let a = (yaw * Math.PI) / 180, b = (pitch * Math.PI) / 180
   const cam = e.cam
   const urban=q.get('mode')==='city'
+  if(urban&&!Number.isFinite(date))e.now=Date.UTC(2026,9,29,3,45)
   let city:City|null=null
   const story=q.get('mode')==='story'
   const walking=story||q.get('mode')==='walk'
@@ -53,17 +54,17 @@ export async function fly(q: URLSearchParams, step: (s: string, k: number) => vo
   e.post.focalMm=lens.mm;e.post.aperture=lens.aperture;e.post.focus=lens.focus;e.post.grain=lens.grain;e.post.warp=lens.warp;e.post.sharpness=lens.sharp
   const f=Number(q.get('focus')??12);e.post.focusAt=walking?4:Number.isFinite(f)?THREE.MathUtils.clamp(f,.8,500):12
   e.post.aces=q.get('grade')==='aces'||urban
-  if(urban){e.post.optics=.65;e.post.grain=.009;e.post.grade.bloom=.019;e.post.grade.vignette=.10}
-  if(walking||urban){e.post.focus=0;e.post.sharpness=.34;e.post.aoK=1.25;e.post.grain=urban?.009:.004;e.post.grade.exposure=urban?.94:1.13;e.post.grade.sat=urban?.91:1.10}
+  if(urban){e.post.optics=.18;e.post.grain=.003;e.post.grade.bloom=.015;e.post.grade.vignette=.045}
+  if(walking||urban){e.post.focus=0;e.post.sharpness=urban?.16:.34;e.post.aoK=urban?1.48:1.25;e.post.grain=urban?.003:.004;e.post.grade.exposure=urban?1.03:1.13;e.post.grade.sat=urban?1.04:1.10}
   e.resize()
   cam.position.set(x, w.ground.height(x, z) + up, z)
-  const climate=q.get('weather')||((urban||story&&w.id==='phewa')?'overcast':null)
+  const climate=q.get('weather')||((urban||story&&w.id==='phewa')?'clear':null)
   const weather=new Weather(e,w.terrain,weatherName(climate,w.id),city?.pos.y??walker?.pos.y??w.ground.height(x,z))
   const weatherButton=document.getElementById('weather-cycle')
   const cycleWeather=()=>{const current=weather.cycle();if(weatherButton)weatherButton.textContent='Weather · '+current}
   if(weatherButton){weatherButton.textContent='Weather · '+weatherName(climate,w.id);weatherButton.onclick=cycleWeather}
   const lightButton=document.getElementById('light-cycle')!
-  const lighting=[['Morning',8,30],['Golden hour',16,45],['Twilight',18,15],['Midday',12,0]] as const
+  const lighting=[['Morning',9,30],['Golden hour',16,45],['Twilight',18,15],['Midday',12,0]] as const
   let lightIndex=0
   if(urban){lightButton.hidden=false;lightButton.onclick=()=>{lightIndex=(lightIndex+1)%lighting.length;const [name,h,m]=lighting[lightIndex];e.now=Date.UTC(2026,9,29,h-5,m-45);e.post.settle=true;lightButton.textContent=name}}
   const clean=document.getElementById('clean-view')!

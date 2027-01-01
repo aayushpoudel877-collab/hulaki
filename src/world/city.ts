@@ -132,7 +132,7 @@ export class City {
   private decorate(x:number,z:number){
     // Fictional local storefront signage, composed against actual shutter kit positions.
     const group=new THREE.Group();group.name='Lakeside street furniture'
-    const signs=[['चिया पसल','Tea & snacks', '#244c64'],['खाजा घर','Local food','#5b3429'],['किराना पसल','Daily essentials','#3e6257'],['खुला छ','Open','#645239']]
+    const signs=[['चिया पसल','Tea & snacks','#244c64'],['खाजा घर','Local food','#5b3429'],['किराना पसल','Daily essentials','#3e6257'],['साइकल मर्मत','Cycle repair','#645239'],['लेकसाइड क्याफे','Lakeside café','#283c38'],['पानी र फलफूल','Fruit & water','#684433'],['पोखरा स्टोर्स','Pokhara stores','#55564a'],['यात्रा सेवा','Travel service','#39495c']]
     const mats=signs.map(([title,sub,bg])=>{
       const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;const c=canvas.getContext('2d')!
       c.fillStyle=bg;c.fillRect(0,0,512,128);c.strokeStyle='#d1c9af';c.lineWidth=5;c.strokeRect(5,5,502,118)
@@ -152,6 +152,7 @@ export class City {
     const pole=pbr({color:0x72746d,roughness:.78,metalness:.2}),light=pbr({color:0xf4e4c5,roughness:.32,emissive:0xf0ba7b,emissiveIntensity:.12})
     const candidates=this.roads.segments.filter(s=>s.w>=7&&Math.hypot(s.ax-x,s.az-z)<235)
     const placed:THREE.Vector3[]=[]
+    const furniture=new MeshBuilder(),wires=new MeshBuilder();let wireCount=0
     for(const s of candidates){
       if(placed.length>=18)break
       const dx=s.bx-s.ax,dz=s.bz-s.az,len=Math.hypot(dx,dz)
@@ -161,7 +162,23 @@ export class City {
       const p=new THREE.Mesh(new THREE.CylinderGeometry(.052,.085,4.8,9),pole);p.position.set(xx,y+2.4,zz);p.castShadow=true;group.add(p)
       const arm=new THREE.Mesh(new THREE.BoxGeometry(.75,.065,.065),pole);arm.position.set(xx+dz/len*.32,y+4.72,zz-dx/len*.32);arm.rotation.y=Math.atan2(dx,dz);group.add(arm)
       const lamp=new THREE.Mesh(new THREE.BoxGeometry(.28,.10,.21),light);lamp.position.set(xx+dz/len*.68,y+4.69,zz-dx/len*.68);group.add(lamp)
+      furniture.box(0x77776d,xx,y+.075,zz,.31,.15,.31)
+      const n=placed.length,tx=dx/len,tz=dz/len
+      // Street furniture is off the driving lane and anchored to actual terrain.
+      const edgeX=xx+tx*2.3,edgeZ=zz+tz*2.3,edgeY=this.w.ground.height(edgeX,edgeZ)
+      if(!this.obstacles.hits(edgeX,edgeZ,0,.24,.24)){
+        furniture.box(0x313739,edgeX,edgeY+.102,edgeZ,.34,.18,.34)
+        if(n%3===1){furniture.cyl(0x4a5150,edgeX,edgeY+.42,edgeZ,.17,.15,.65,12);furniture.cyl(0x22282a,edgeX,edgeY+.76,edgeZ,.18,.18,.05,12);furniture.cyl(0x313738,edgeX,edgeY+.14,edgeZ,.19,.19,.05,12)}
+        else{furniture.cyl(0x77786f,edgeX,edgeY+.34,edgeZ,.055,.063,.65,8);furniture.cyl(0xb1aa91,edgeX,edgeY+.64,edgeZ,.058,.058,.085,8)}
+        const drainX=xx+dz/len*.28+tx*4,drainZ=zz-dx/len*.28+tz*4,drainY=this.w.ground.height(drainX,drainZ)+.10
+        furniture.box(0x464744,drainX,drainY,drainZ,.45,.025,.33)
+        for(let k=-3;k<=3;k++)furniture.box(0x1e2222,drainX+k*.055,drainY+.015,drainZ,.023,.012,.27)
+      }
+      const past=placed.slice(0,-1).filter(p=>Math.hypot(p.x-xx,p.z-zz)<42).sort((a,b)=>Math.hypot(a.x-xx,a.z-zz)-Math.hypot(b.x-xx,b.z-zz))[0]
+      if(past){wireCount++;for(const shift of [-.10,.10]){let last=new THREE.Vector3(past.x+shift,past.y+4.23,past.z);for(let k=1;k<=9;k++){const t=k/9,p=new THREE.Vector3(THREE.MathUtils.lerp(past.x,xx,t)+shift,THREE.MathUtils.lerp(past.y,y,t)+4.23-Math.sin(Math.PI*t)*.44,THREE.MathUtils.lerp(past.z,zz,t));wires.beam(0x353432,last,p,.014);last=p}}}
     }
+    if(placed.length){const mat=detailMaterial(),m=new THREE.Mesh(furniture.done(),mat);m.castShadow=true;m.receiveShadow=true;group.add(m)
+      if(wireCount>0){const geo=wires.done();if(geo){const cable=new THREE.Mesh(geo,mat);group.add(cable)}}}
     this.w.group.add(group)
   }
   cycleCamera(){this.cameraMode=(this.cameraMode+1)%this.viewNames.length;this.cameraButton.textContent=this.viewNames[this.cameraMode];this.camReady=false;this.w.e.post.cut()}

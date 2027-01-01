@@ -33,7 +33,8 @@ export function houseMaterial(tex: TextureSet) {
       float tile = layer < .5 ? 1.35 : layer > 6.5 && layer < 7.5 ? 1.5 : layer > 7.5 && layer < 8.5 ? 1.6 : 2.4;
       vec3 a = texture(uWall, vec3(m / tile, layer)).rgb / uWallMean[int(layer)]; vec3 nn = texture(uWallN, vec3(m / tile, layer)).rgb; vec2 dn = nn.xy * 2. - 1.; ro = nn.z;
       float dirt = texture(uNoise, vec2(m.x * .07 + seed, m.y * .015)).r, spot = texture(uNoise, m * .21 + seed).r;
-      vec3 c = tint * mix(vec3(1.), a, .85);
+      vec3 c = tint * mix(vec3(1.), a, .74);
+      float tone=h1(vec3(seed,17.,29.));c*=mix(vec3(.91,.91,.88),vec3(1.04,.99,.90),tone);
       if (face == 1) { c *= .55 + .7 * texture(uNoise, vW.xz * .06).r; c = mix(c, c * vec3(.6, .62, .55), smoothstep(.55, .7, spot) * .6); }
       else if (face == 2) { c *= .75 + .5 * dirt; if (layer > 7.5) { c = mix(c, vec3(.16, .065, .03), smoothstep(.56, .72, spot) * .75); ro = .5; } else c = mix(c, vec3(.05, .055, .03), smoothstep(.55, .75, spot) * .6); }
       else if (face != 4) {

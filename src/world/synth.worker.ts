@@ -20,7 +20,7 @@ export interface Synth {
   cover: Uint8Array
   /** x, y, z, size, turn, kind + tint for each plant, sorted by 128 m cell. */
   plants: Float32Array; plantCells: Uint32Array; plantGrid: number
-  rivers: River[]; ponds: Pond[]; roads: { p: Pt; k: string; w: number; n?: string }[]; town: Town; before?: Osm['before']
+  rivers: River[]; ponds: Pond[]; roads: { p: Pt; k: string; w: number; n?: string }[]; town: Town; footprints:number[][]; before?: Osm['before']
 }
 
 const WIDTH: Record<string, number> = {
@@ -358,7 +358,7 @@ async function run({ id, base, n }: { id: RegionId; base: string; n: number }) {
 
   say('Building the houses', 0.9)
   const town = buildTown(P, osm, ground)
-  const out: Synth = { meta, n, hNear: h, hMid, hFar, aux, splat, cover: cls, plants, plantCells: count, plantGrid: G, rivers, ponds, roads, town, before: osm.before }
+  const out: Synth = { meta, n, hNear: h, hMid, hFar, aux, splat, cover: cls, plants, plantCells: count, plantGrid: G, rivers, ponds, roads, town, footprints:osm.ways.filter(w=>w.t.building&&near(w.p)).map(w=>w.p), before: osm.before }
   const move: ArrayBufferLike[] = [h.buffer, hMid.buffer, hFar.buffer, splat.buffer, cls.buffer, plants.buffer, ...town.chunks.flatMap((c) => [c.pos.buffer, c.nor.buffer, c.uv.buffer, c.data.buffer, c.tint.buffer, c.size.buffer, c.idx.buffer]), ...Object.values(town.kits).map((k) => k.buffer)]
   postMessage({ done: out }, move as ArrayBuffer[])
 }

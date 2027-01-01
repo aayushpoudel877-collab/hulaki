@@ -22,10 +22,10 @@ export class MeshBuilder {
   done(){const result=mergeGeometries(this.pieces)!;this.pieces.forEach(g=>g.dispose());return result}
 }
 export const detailMaterial=()=>pbr({vertexColors:true,roughness:.86},{surface:`
-  float grime=texture(uNoise,vW.xz*.47+vW.y*.09).r;
+  float isGlass=1.-smoothstep(.024,.045,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)));float grime=texture(uNoise,vW.xz*.47+vW.y*.09).r;
   float fleck=texture(uNoise,vW.xy*9.+vW.z*.77).g;
   diffuseColor.rgb*=.83+.28*grime+.07*fleck;
-  roughnessFactor=mix(.91,.44,uWetness*.65);
+  roughnessFactor=mix(mix(.91,.44,uWetness*.65),.24,isGlass*.75);
   diffuseColor.rgb*=1.-uWetness*.19;`})
 
 function kit(key:string){
@@ -36,7 +36,7 @@ function kit(key:string){
   }
   if(key.startsWith('win')){
     const ne=key==='winNewar',mud=key==='winMud',stone=key==='winStone',c=ne?wood:mud?0x2a2723:stone?0x295d72:0x9b9a8d
-    a.box(0x242a2a,0,.5,.019,.95,.98,.018)
+    a.box(0x25383c,0,.5,.019,.95,.98,.018)
     frame(c,ne?.12:.07)
     a.box(ne?dark:0xbab2a1,0,-.035,.09,1.22,.075,.25)
     if(ne){for(let i=-2;i<=2;i++)a.box(wood,i*.18,.5,.105,.035,.9,.035);for(let i=1;i<=5;i++)a.box(wood,0,i/6,.115,.93,.035,.035)

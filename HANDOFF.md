@@ -50,3 +50,9 @@ Keep heavy baking and tests on GitHub Actions. Use redistributable licensed asse
 - Original sculpted touring coupé, clearcoated paint, layered glazing, detailed wheels, wheel height sampling, separate brake/reverse lights, chassis acceleration and cornering load transfer.
 - Follow-camera yaw damping, speed-responsive lens, compact gear/rev display, touch braking, RPM and slip-driven audio. All geometry and dynamics are original; not an Asphalt reproduction. Browser performance and realism remain constrained by asset and device budgets.
 - Verify using the existing browser smoke test plus the new deterministic dynamics unit tests.
+
+## Grounded city and vehicle revision
+- Replaces the player vehicle with the pinned Car Concept glTF (Eric Chadwick / Darmstadt Graphics Group GmbH, CC BY 4.0); credits in menu and bundled text. Wheel transforms are independently animated; original procedural car remains emergency runtime fallback. Release build refuses to omit the licensed model.
+- Fixes failed road texture downloads via direct Poly Haven CDN and API fallback. Continuous road joins, actual lane marking distances, sidewalk geometry, utility cables, street furniture and road-contact shadow are generated locally.
+- Two-axle lateral tyre forces, ground grade/off-road rolling resistance, footprint-polygon collision and controlled rebound, real wheel contact, bounded tyre marks/dust/spray; no arbitrary fence at road edges. Building exteriors and terrain use mapped footprints, but their facade designs are procedural approximations.
+- Dedicated driving browser QA checks actual detailed model load, movement, brake, cameras and enter/exit; unit tests cover corner collisions. Public preview remains a browser-scale original game, not a recreation of a commercial title.

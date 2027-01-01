@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { pbr,patch } from '../gfx/shared'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 /** Original compact hatchback. Curved body surfaces, metallic paint, glass,
  * separate wheel hubs, rubber tyres and light lenses, metre-scale geometry. */
@@ -63,6 +64,15 @@ export class Vehicle {
   private reverseLamp:THREE.MeshStandardMaterial|null=null
   private hero:boolean
   private spin=0
+  modelReady=false
+  private wheelBaseY:number[]=[]
+  private radius=.335
+  private installedBrake:THREE.MeshStandardMaterial[]=[]
+  private installedSteer:THREE.Object3D|null=null
+  private installedDoors:THREE.Object3D[]=[]
+  private doorOpen=0
+  private doorTarget=0
+  private doorBase:THREE.Quaternion[]=[]
   constructor(color:number,detail=true){
     this.hero=detail;this.group.name=detail?'Hulaki R1 touring coupé':'Original compact hatchback';this.group.add(this.chassis)
     this.paint=patch(new THREE.MeshPhysicalMaterial({color,metalness:.52,roughness:.29,clearcoat:.9,clearcoatRoughness:.15,side:THREE.DoubleSide}),{surface:`float dust=texture(uNoise,vW.xz*5.7+vW.y*2.).r;float spray=smoothstep(.57,.77,dust)*.4;float micro=texture(uNoise,vW.xz*61.+vW.y*10.).g;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.15,.12,.09),spray*.14);roughnessFactor=clamp(mix(.30,.17,uWetness)+spray*.4+(micro-.5)*.08,.11,.8);`})
@@ -95,6 +105,57 @@ export class Vehicle {
       if(detail)for(let i=0;i<5;i++){const angle=i/5*Math.PI*2;const m=box(axle,dark,Math.sign(x)*.111,Math.sin(angle)*.087,Math.cos(angle)*.087,.019,.052,.11);m.rotation.x=-angle}
       this.wheels.push(pivot)
     }
+  }
+  /** Licensed production glTF: original concept car, not extracted from a game.
+   * Each wheel is re-parented to our own independently suspended steering pivot. */
+  async loadDetailed(base:string){
+    try{
+      const loader=new GLTFLoader(),gltf=await loader.loadAsync(base+'data/city/hero-car.glb')
+      const model=gltf.scene,scale=.95
+      const names=['WheelRearR','WheelRearL','WheelFrontR','WheelFrontL']
+      const wheelNodes=names.map(n=>model.getObjectByName(n))
+      if(wheelNodes.some(n=>!n))throw Error('Wheel nodes missing')
+      model.scale.setScalar(scale);model.position.z=-.081*scale;model.updateMatrixWorld(true)
+      const bounds=new THREE.Box3().setFromObject(model)
+      if(bounds.isEmpty()||bounds.max.y-bounds.min.y<.7||bounds.max.z-bounds.min.z<3)throw Error('Unexpected car dimensions')
+      model.position.y-=bounds.min.y;model.updateMatrixWorld(true)
+      const offsets=wheelNodes.map(n=>n!.getWorldPosition(new THREE.Vector3()))
+      const importedBrake:THREE.MeshStandardMaterial[]=[]
+      model.traverse(o=>{
+        if(!(o instanceof THREE.Mesh))return
+        o.castShadow=true;o.receiveShadow=true
+        const list=Array.isArray(o.material)?o.material:[o.material]
+        for(const m of list)if(m instanceof THREE.MeshStandardMaterial){
+          const n=m.name.toLowerCase()
+          if(n.includes('license')){m.map=null;m.color.set(0xd9d5c8);m.roughness=.65;m.metalness=0}
+          if(n.includes('paint')){m.color.set(n.includes('2')?0x182326:0x4c2525);m.roughness=.28;m.envMapIntensity=.95}
+          if(n.includes('brakelight')&&!importedBrake.includes(m)){importedBrake.push(m);m.emissive.set(0xb82113);m.emissiveIntensity=.25}
+          if(n.includes('glass')&&m instanceof THREE.MeshPhysicalMaterial){m.roughness=.13;m.transmission=.35;m.color.set(0x8c969b)}
+          m.needsUpdate=true
+        }
+      })
+      // Remove the plate texture containing a source logo. The license is retained in credits.
+      this.chassis.clear();for(const w of this.wheels)this.group.remove(w);this.wheels.length=0
+      this.chassis.add(model);this.radius=.384*scale;this.wheelBaseY=[]
+      this.installedBrake=importedBrake;this.brakeLamp=null;this.reverseLamp=null
+      for(let i=0;i<4;i++){
+        const wheel=wheelNodes[i]!,pivot=new THREE.Group(),axle=new THREE.Group()
+        wheel.removeFromParent()
+        // glTF wheel mesh axes are transverse X; the sample's display steering is neutralised.
+        wheel.position.set(0,0,0);wheel.quaternion.identity();wheel.scale.setScalar(scale)
+        pivot.position.copy(offsets[i]);pivot.add(axle);axle.add(wheel);this.group.add(pivot)
+        this.wheelBaseY.push(offsets[i].y);this.wheels.push(pivot)
+      }
+      this.installedSteer=model.getObjectByName('InteriorSteeringCylinder')??null
+      this.installedDoors=['BodyDoorLColor1','BodyDoorRColor1'].flatMap(n=>{const p=model.getObjectByName(n);return p?[p]:[]})
+      this.doorBase=this.installedDoors.map(p=>p.quaternion.clone())
+      this.modelReady=true;this.group.name='Detailed touring concept · licensed glTF'
+      return true
+    }catch(e){console.warn('Detailed vehicle unavailable; retaining original fallback.',e);return false}
+  }
+  setDoor(open:boolean){this.doorTarget=open?1:0}
+  animateDoor(dt:number){this.doorOpen=THREE.MathUtils.lerp(this.doorOpen,this.doorTarget,1-Math.exp(-dt*7))
+    this.installedDoors.forEach((p,i)=>{p.quaternion.copy(this.doorBase[i]);p.rotateZ((i===0?1:-1)*this.doorOpen*.85)})
   }
   private sport(){
     const mesh=(geo:THREE.BufferGeometry,mat:THREE.Material,parent=this.chassis)=>{const m=new THREE.Mesh(geo,mat);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
@@ -149,9 +210,11 @@ export class Vehicle {
   pose(x:number,y:number,z:number,yaw:number,steer:number,roll:number,travel:number,pitch=0,heave=0,braking=false,reversing=false,wheelOffsets?:number[]){
     this.group.position.set(x,y,z);this.group.rotation.y=yaw
     this.chassis.rotation.z=roll;this.chassis.rotation.x=pitch;this.chassis.position.y=heave
-    this.spin+=travel/(this.hero?.335:.31)
-    this.wheels.forEach((p,i)=>{p.position.y=(this.hero?.335:.31)+(wheelOffsets?.[i]??0);p.rotation.y=i>=2?steer:0;p.children[0].rotation.x=this.spin})
+    this.spin+=travel/(this.modelReady?this.radius:this.hero?.335:.31)
+    this.wheels.forEach((p,i)=>{p.position.y=(this.modelReady?this.wheelBaseY[i]:(this.hero?.335:.31))+(wheelOffsets?.[i]??0);p.rotation.y=i>=2?steer:0;p.children[0].rotation.x=this.spin})
     if(this.brakeLamp)this.brakeLamp.emissiveIntensity=braking?2.1:.30
     if(this.reverseLamp)this.reverseLamp.emissiveIntensity=reversing?.85:0
+    for(const m of this.installedBrake)m.emissiveIntensity=braking?2.0:.23
+    if(this.installedSteer)this.installedSteer.rotation.y=-steer*2.7
   }
 }
